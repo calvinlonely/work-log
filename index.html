@@ -1,1128 +1,3846 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>社区工作台账 · 云端同步版</title>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <style>
-    :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --danger: #dc2626;
-      --success: #16a34a;
-      --warning: #d97706;
-      --border: #e2e8f0;
-      --radius: 12px;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 80px;
-    }
-    header {
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 20px;
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 18px;
-    }
-    .status-pill {
-      font-size: 12px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #e2e8f0;
-      color: #475569;
-      font-weight: 500;
-    }
-    .status-pill.connected { background: #dcfce7; color: #166534; }
-    .status-pill.syncing { background: #fef3c7; color: #92400e; }
-    .status-pill.error { background: #fee2e2; color: #991b1b; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F6F5C">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="工作台账">
+<title>社区工作台账</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root {
+  color-scheme: only light;
+  --bg: #F4F6F4;
+  --card: #FFFFFF;
+  --ink: #1B211D;
+  --ink-2: #6A736D;
+  --ink-3: #9AA39C;
+  --line: #E4E8E4;
+  --line-soft: #EEF1EE;
+  --brand: #1F6F5C;
+  --brand-ink: #14503F;
+  --brand-soft: #E7F0EC;
+  --warn: #A8620B;
+  --warn-soft: #FAF0DE;
+  --danger: #B3352F;
+  --danger-soft: #FBEAE8;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(20, 32, 26, .05), 0 6px 18px rgba(20, 32, 26, .04);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
 
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    button {
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--text);
-      padding: 7px 13px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    button:hover { background: #f8fafc; }
-    button.primary {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
-    button.primary:hover { background: var(--primary-hover); }
-    button.danger { color: var(--danger); border-color: #fecaca; }
-    button.danger:hover { background: #fef2f2; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
 
-    .container {
-      max-width: 1080px;
-      margin: 18px auto;
-      padding: 0 16px;
-    }
-    .config-banner {
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-      border-radius: var(--radius);
-      padding: 12px 16px;
-      margin-bottom: 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 13px;
-    }
-    .config-banner input {
-      flex: 1;
-      min-width: 240px;
-      padding: 6px 10px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      font-size: 13px;
-    }
+html {
+  background: #F4F6F4;
+  color: #1B211D;
+  color-scheme: only light;
+}
 
-    .grid-layout {
-      display: grid;
-      grid-template-columns: 340px 1fr;
-      gap: 18px;
-      align-items: start;
-    }
-    @media (max-width: 840px) {
-      .grid-layout { grid-template-columns: 1fr; }
-    }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
 
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
-    }
-    .panel h2 {
-      margin: 0 0 14px;
-      font-size: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
+body {
+  max-width: 820px;
+  margin: 0 auto;
+  padding-bottom: calc(72px + var(--safe-b));
+  overflow-x: hidden;
+}
 
-    .form-group { margin-bottom: 12px; }
-    .form-group label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
-    input[type="text"], input[type="date"], select, textarea {
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 14px;
-      font-family: inherit;
-      background: #fff;
-    }
-    textarea { resize: vertical; min-height: 76px; }
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      font-size: 13px;
-      margin: 8px 0;
-    }
-    .checkbox-row label {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      margin: 0;
-      color: var(--text);
-      cursor: pointer;
-    }
+h1, h2, h3, p { margin: 0; }
+button { font-family: inherit; font-size: inherit; cursor: pointer; }
+input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
 
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .toolbar input[type="text"] { flex: 1; min-width: 180px; }
-    .toolbar select { width: auto; }
+/* ---------- header ---------- */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px 12px;
+  background: rgba(244, 246, 244, .92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid transparent;
+  transition: border-color .2s;
+}
+.app-header.is-scrolled { border-bottom-color: var(--line); }
 
-    .tabs {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
-      overflow-x: auto;
-    }
-    .tab {
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 13px;
-      cursor: pointer;
-      border: none;
-      background: transparent;
-      color: var(--muted);
-    }
-    .tab.active {
-      background: #eff6ff;
-      color: var(--primary);
-      font-weight: 600;
-    }
+.header-main { flex: 1; min-width: 0; }
+.app-header h1 { font-size: 19px; font-weight: 600; letter-spacing: -.2px; }
+.header-sub { font-size: 12.5px; color: var(--ink-3); margin-top: 1px; }
 
-    .record-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .record-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      background: #fff;
-      transition: border-color 0.15s;
-    }
-    .record-card.done {
-      background: #f8fafc;
-      opacity: 0.82;
-    }
-    .record-card.overdue {
-      border-left: 4px solid var(--danger);
-    }
-    .record-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-    .badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    .badge {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 600;
-      background: #f1f5f9;
-      color: #334155;
-    }
-    .badge.cat { background: #eff6ff; color: #1d4ed8; }
-    .badge.due { background: #fef3c7; color: #92400e; }
-    .badge.due.overdue { background: #fee2e2; color: #b91c1c; }
-    .badge.done-tag { background: #dcfce7; color: #166534; }
+.sync-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12px;
+  flex: none;
+}
+.sync-btn:active { background: var(--line-soft); }
+.sync-btn.is-ok { color: var(--brand-ink); border-color: rgba(31, 111, 92, .3); background: var(--brand-soft); }
+.sync-btn.is-busy svg { animation: syncspin 1.1s linear infinite; }
+.sync-btn.is-warn { color: var(--warn); border-color: rgba(168, 98, 11, .3); background: var(--warn-soft); }
+@keyframes syncspin { to { transform: rotate(360deg); } }
 
-    .record-text {
-      font-size: 14px;
-      line-height: 1.55;
-      white-space: pre-wrap;
-      word-break: break-word;
-      margin: 6px 0 10px;
-    }
-    .record-card.done .record-text {
-      text-decoration: line-through;
-      color: var(--muted);
-    }
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #C3CEC9;
+}
+.sync-dot.on { background: var(--brand); }
+.sync-dot.warn { background: var(--warn); }
 
-    .updates-box {
-      background: #f8fafc;
-      border-left: 3px solid #94a3b8;
-      padding: 8px 10px;
-      border-radius: 0 6px 6px 0;
-      margin: 8px 0;
-      font-size: 12.5px;
-    }
-    .update-item {
-      padding: 4px 0;
-      border-bottom: 1px dashed #e2e8f0;
-    }
-    .update-item:last-child { border-bottom: none; }
-    .update-date {
-      font-weight: 600;
-      color: #475569;
-      margin-right: 6px;
-    }
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px; height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-2);
+  flex: none;
+}
+.icon-btn:active { background: rgba(0, 0, 0, .05); }
 
-    .media-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .media-chip {
-      font-size: 12px;
-      padding: 4px 9px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: #f8fafc;
-      color: var(--primary);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .media-chip:hover { background: #eff6ff; }
+/* ---------- views ---------- */
+.view { display: none; padding: 0 14px; }
+.view.is-active { display: block; animation: fade .18s ease-out; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
-    .card-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid #f1f5f9;
-    }
-    .card-actions button {
-      padding: 4px 9px;
-      font-size: 12px;
-    }
+/* ---------- compose ---------- */
+.compose {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px;
+  margin-top: 4px;
+}
+.compose-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  border-radius: 20px;
+  padding: 3px 6px 3px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  margin-bottom: 10px;
+}
+.date-step {
+  display: grid; place-items: center;
+  width: 24px; height: 24px;
+  border: none; border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: .6;
+}
+.date-step:active { opacity: 1; background: rgba(0, 0, 0, .06); }
 
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #1e293b;
-      color: #fff;
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-size: 13px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-      z-index: 200;
-      opacity: 0;
-      transform: translateY(10px);
-      transition: all 0.2s;
-      pointer-events: none;
-    }
-    .toast.show { opacity: 1; transform: translateY(0); }
+#composeText {
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  font-size: 16px;
+  line-height: 1.65;
+  min-height: 52px;
+  max-height: 420px;
+  background: transparent;
+  padding: 0;
+}
+#composeText::placeholder { color: var(--ink-3); }
 
-    dialog {
-      border: none;
-      border-radius: var(--radius);
-      padding: 18px;
-      max-width: 520px;
-      width: 92%;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-    }
-    dialog::backdrop { background: rgba(15, 23, 42, 0.5); }
-    .modal-preview {
-      max-width: 100%;
-      max-height: 70vh;
-      display: block;
-      margin: 10px auto;
-      border-radius: 8px;
-    }
-  </style>
+/* ---------- 附件与音频展示 ---------- */
+.compose-images { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.compose-images:empty { display: none; }
+.thumb {
+  position: relative;
+  width: 68px; height: 68px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--line-soft);
+  flex: none;
+}
+.thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-del {
+  position: absolute; top: 2px; right: 2px;
+  width: 20px; height: 20px;
+  border: none; border-radius: 50%;
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  display: grid; place-items: center;
+  font-size: 13px; line-height: 1;
+  padding: 0;
+  z-index: 2;
+}
+.thumb-play {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: rgba(15, 22, 18, .55);
+  pointer-events: none;
+}
+.thumb-play::after {
+  content: '';
+  position: absolute;
+  left: 8px; top: 6px;
+  border-left: 8px solid #fff;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+.thumb.is-audio {
+  width: auto;
+  min-width: 150px;
+  max-width: 100%;
+  height: 46px;
+  padding: 0 28px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--brand-soft);
+  border: 1px solid rgba(31, 111, 92, .22);
+  color: var(--brand-ink);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.audio-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  margin-top: 6px;
+  background: var(--brand-soft);
+  border: 1px solid rgba(31, 111, 92, .2);
+  border-radius: 10px;
+  color: var(--brand-ink);
+  font-size: 12.5px;
+}
+.audio-pill audio {
+  height: 32px;
+  flex: 1;
+  min-width: 0;
+}
+.audio-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.compose-cats {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  margin-top: 12px;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.compose-cats::-webkit-scrollbar { display: none; }
+.cat-chip {
+  flex: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: 16px;
+  padding: 4px 12px;
+  font-size: 13px;
+  transition: .15s;
+}
+.cat-chip.is-on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+/* ---------- 地点 ---------- */
+.place-block { margin-top: 13px; }
+.place-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin-bottom: 7px;
+}
+.place-label .req { font-size: 11.5px; color: var(--ink-3); }
+.place-block .compose-cats { margin-top: 0; }
+.place-other-row { margin-top: 9px; }
+.place-other-row input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.place-block.is-warn .place-label .req { color: var(--danger); }
+.place-block.is-warn .compose-cats .cat-chip { border-color: rgba(179, 53, 47, .45); }
+@keyframes cwl-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.place-block.is-warn .compose-cats { animation: cwl-shake .3s; }
+
+.compose-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.spacer { flex: 1; }
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: 9px;
+  padding: 6px 11px;
+  font-size: 13px;
+  transition: .15s;
+  white-space: nowrap;
+}
+.chip-btn:active { background: var(--line-soft); }
+.chip-btn.is-on { background: var(--brand-soft); border-color: rgba(31, 111, 92, .3); color: var(--brand-ink); }
+.chip-btn.as-label { cursor: pointer; }
+.chip-btn.danger { color: var(--danger); border-color: rgba(179, 53, 47, .3); }
+.chip-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.btn-primary {
+  border: none;
+  background: var(--brand);
+  color: #fff;
+  border-radius: 10px;
+  padding: 9px 22px;
+  font-size: 15px;
+  font-weight: 500;
+  transition: .15s;
+}
+.btn-primary:active { background: var(--brand-ink); transform: scale(.98); }
+.btn-primary:disabled { background: #C3CEC9; }
+
+.due-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: var(--warn-soft);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--warn);
+}
+.due-row input { border: none; background: transparent; font-size: 13px; color: var(--warn); padding: 2px 0; }
+.link-btn { border: none; background: transparent; color: var(--warn); font-size: 12.5px; text-decoration: underline; padding: 0; margin-left: auto; }
+
+/* ---------- toolbar ---------- */
+.list-toolbar { display: flex; gap: 8px; margin: 16px 2px 10px; }
+.search-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 10px;
+  color: var(--ink-3);
+}
+.search-wrap input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 8px 0;
+  font-size: 14px;
+  min-width: 0;
+  color: var(--ink);
+}
+#filterCat {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 10px;
+  padding: 0 8px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  max-width: 118px;
+  outline: none;
+}
+
+/* ---------- record list ---------- */
+.record-list { padding-bottom: 8px; }
+.day-group { margin-bottom: 18px; }
+.day-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px 8px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.day-head b { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.day-head .count { margin-left: auto; }
+
+.rec {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px 13px;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 2px rgba(20, 32, 26, .04);
+  position: relative;
+}
+.rec-top { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; flex-wrap: wrap; }
+.rec-time { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.rec-cat {
+  font-size: 11.5px;
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+.rec-flag {
+  font-size: 11.5px;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+.rec-flag.todo { color: var(--warn); background: var(--warn-soft); }
+.rec-flag.done { color: var(--ink-3); background: var(--line-soft); text-decoration: line-through; }
+.rec-place {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  background: var(--line-soft);
+  border-radius: 5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.rec-place.none { color: var(--danger); background: var(--danger-soft); }
+.rec-places { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.rec-more {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  padding: 2px 4px;
+  font-size: 16px;
+  line-height: 1;
+}
+.rec-text { font-size: 14.5px; line-height: 1.62; white-space: pre-wrap; word-break: break-word; }
+.rec-imgs { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+.rec-imgs .thumb { width: 62px; height: 62px; cursor: zoom-in; }
+.rec-audios { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+
+.rec-actions {
+  display: none;
+  align-items: center;
+  gap: 18px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-soft);
+}
+.rec.is-open .rec-actions { display: flex; }
+.rec-actions button {
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  padding: 2px 0;
+}
+.rec-actions button.del { color: var(--danger); margin-left: auto; }
+
+.empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--ink-3);
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+
+/* ---------- todo ---------- */
+.todo-body { padding-top: 6px; }
+.todo-group-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  padding: 16px 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.todo-group-title .n {
+  font-weight: 400;
+  color: var(--ink-3);
+  background: var(--card);
+  border-radius: 20px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+.todo-group-title.overdue { color: var(--danger); }
+.todo-group-title.overdue .n { color: var(--danger); background: var(--danger-soft); }
+
+.todo-item {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px 13px;
+  margin-bottom: 7px;
+  box-shadow: 0 1px 2px rgba(20, 32, 26, .04);
+}
+.tick {
+  flex: none;
+  width: 21px; height: 21px;
+  margin-top: 1px;
+  border: 1.6px solid #C4CDC8;
+  border-radius: 50%;
+  background: transparent;
+  display: grid; place-items: center;
+  color: transparent;
+  transition: .15s;
+}
+.tick:active { transform: scale(.9); }
+.todo-item.done .tick,
+.todo-item.is-done .tick { background: var(--brand); border-color: var(--brand); color: #fff; }
+.todo-main { flex: 1; min-width: 0; }
+.todo-text { font-size: 14.5px; line-height: 1.55; word-break: break-word; }
+.todo-item.done .todo-text,
+.todo-item.is-done .todo-text { color: var(--ink-3); text-decoration: line-through; }
+.todo-meta { font-size: 12px; color: var(--ink-3); margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; }
+.todo-meta .late { color: var(--danger); }
+
+/* ---------- report ---------- */
+.report-controls { margin-top: 6px; }
+.segmented {
+  display: flex;
+  background: #E9EDE9;
+  border-radius: 11px;
+  padding: 3px;
+  gap: 2px;
+}
+.segmented button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: 8px;
+  padding: 7px 0;
+  font-size: 13.5px;
+  transition: .15s;
+}
+.segmented button.is-active {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(20, 32, 26, .08);
+}
+
+.report-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.report-nav .date-step {
+  width: 30px; height: 30px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  opacity: 1;
+}
+
+.report-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+.report-paper {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 22px 20px 26px;
+  margin-top: 12px;
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 200px;
+}
+.report-paper h2 {
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  letter-spacing: .5px;
+  margin-bottom: 4px;
+}
+.report-paper .rp-sub {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.report-paper .rp-sec {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-ink);
+  margin: 20px 0 8px;
+}
+.report-paper .rp-place {
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--line-soft);
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.rp-item {
+  padding-left: 2px;
+  margin-bottom: 6px;
+}
+.report-paper .rp-muted { color: var(--ink-3); font-size: 12.5px; }
+.rp-jump {
+  margin-left: 6px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--brand);
+  font-size: 11.5px;
+  border-radius: 20px;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+.report-paper .rp-foot {
+  margin-top: 26px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.7;
+}
+
+/* ---------- tabbar ---------- */
+.tabbar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 40;
+  display: flex;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 6px 12px calc(6px + var(--safe-b));
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+}
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  padding: 4px 0;
+  font-size: 10.5px;
+  position: relative;
+}
+.tab.is-active { color: var(--brand); }
+.tab-badge {
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  margin-left: 6px;
+  min-width: 15px;
+  height: 15px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 15px;
+  text-align: center;
+  padding: 0 4px;
+}
+
+/* ---------- sheet ---------- */
+.sheet-mask {
+  position: fixed; inset: 0;
+  background: rgba(15, 22, 18, .35);
+  z-index: 50;
+  animation: fade .18s;
+}
+.sheet {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 51;
+  max-width: 820px;
+  margin: 0 auto;
+  max-height: 88vh;
+  background: var(--bg);
+  border-radius: 20px 20px 0 0;
+  display: flex;
+  flex-direction: column;
+  animation: slideUp .24s cubic-bezier(.22, .8, .3, 1);
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: none; } }
+.sheet-head {
+  display: flex;
+  align-items: center;
+  padding: 16px 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-head h2 { flex: 1; font-size: 16px; font-weight: 600; }
+.sheet-body { overflow-y: auto; padding: 4px 16px calc(24px + var(--safe-b)); }
+
+/* ---------- 任务进展面板 ---------- */
+.task-head {
+  padding: 14px 0 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.task-head-text { font-size: 15px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+.task-head-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 9px; }
+.task-head-ops { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+
+.timeline { padding: 10px 0 8px; }
+.tl-item {
+  position: relative;
+  padding: 0 0 16px 18px;
+  border-left: 2px solid var(--line);
+}
+.tl-item:last-child { border-left-color: transparent; padding-bottom: 4px; }
+.tl-item::before {
+  content: '';
+  position: absolute;
+  left: -6px; top: 4px;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--brand);
+  border: 2px solid var(--bg);
+}
+.tl-time { font-size: 11.5px; color: var(--ink-3); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+.tl-text {
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.tl-imgs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.tl-imgs .thumb { width: 56px; height: 56px; cursor: zoom-in; }
+.tl-del {
+  margin-top: 6px;
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.task-add {
+  border-top: 1px solid var(--line);
+  padding: 10px 16px calc(12px + var(--safe-b));
+  background: var(--card);
+}
+.task-add textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: none;
+  max-height: 40vh;
+  overflow-y: auto;
+  font-family: inherit;
+  color: var(--ink);
+}
+.task-add .compose-foot { margin-top: 9px; padding-top: 9px; }
+.task-add-date { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.task-add-date .tad-label { font-size: 12.5px; color: var(--ink-3); }
+.task-add-date .compose-date { margin-bottom: 0; }
+.add-count { font-size: 11.5px; color: var(--ink-3); }
+
+/* ---------- 长文本折叠 ---------- */
+.rec-text.is-clamped {
+  max-height: 7.8em;
+  overflow: hidden;
+  position: relative;
+}
+.rec-text.is-clamped::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2.4em;
+  background: linear-gradient(to bottom, rgba(255,255,255,0), var(--card));
+}
+.rec-expand {
+  display: inline-block;
+  margin-top: 4px;
+  border: none;
+  background: transparent;
+  color: var(--brand);
+  font-size: 12.5px;
+  padding: 0;
+}
+.rec-upd {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  background: var(--line-soft);
+  border-radius: 5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.group { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.group:last-child { border-bottom: none; }
+.group h3 { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 9px; }
+.hint { font-size: 12.5px; color: var(--ink-3); line-height: 1.7; margin: 6px 0; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+.cat-manage { display: flex; flex-wrap: wrap; gap: 7px; }
+.cat-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 4px 6px 4px 11px;
+  font-size: 13px;
+}
+.cat-tag button {
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.add-cat { display: flex; gap: 8px; margin-top: 12px; }
+.add-cat input {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-size: 14px;
+  outline: none;
+  min-width: 0;
+}
+
+/* ---------- Google Drive 同步卡片 ---------- */
+.cloud-box {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 13px;
+  background: var(--card);
+}
+.cloud-who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.cloud-who b { font-weight: 600; }
+.cloud-tag {
+  font-size: 11.5px;
+  padding: 1px 7px;
+  border-radius: 20px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  white-space: nowrap;
+}
+.cloud-tag.warn { background: var(--warn-soft); color: var(--warn); }
+.cloud-tag.off { background: var(--line-soft); color: var(--ink-3); }
+.cloud-meta {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-top: 6px;
+  line-height: 1.7;
+}
+.cloud-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 11px;
+}
+
+.client-id-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+.client-id-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.client-id-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-family: monospace;
+}
+
+/* ---------- 分享面板 ---------- */
+.share-warn {
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: 10px;
+}
+.share-opts { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
+.share-opt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 2px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.share-opt input { width: 17px; height: 17px; accent-color: var(--brand); flex: none; }
+.share-preview {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 13px;
+  background: var(--card);
+  margin-bottom: 14px;
+  font-size: 13.5px;
+}
+.share-preview .sp-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.share-preview .sp-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink);
+  line-height: 1.65;
+  max-height: 130px;
+  overflow: hidden;
+}
+.share-preview .sp-more { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+
+/* ---------- 自定义确认弹窗 ---------- */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(15, 22, 18, .45);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.modal-card {
+  width: 100%;
+  max-width: 340px;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 18px 18px 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+}
+.modal-title { font-size: 15.5px; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+.modal-body { font-size: 13.5px; color: var(--ink-2); line-height: 1.6; white-space: pre-wrap; margin-bottom: 16px; }
+.modal-ops { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------- lightbox / toast ---------- */
+.lightbox {
+  position: fixed; inset: 0;
+  z-index: 80;
+  background: rgba(8, 12, 10, .93);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.lightbox-media { max-width: 100%; max-height: 100%; display: flex; align-items: center; justify-content: center; }
+.lightbox-media img, .lightbox-media video { max-width: 100%; max-height: 100%; border-radius: 6px; }
+.lightbox-media audio { width: min(90vw, 420px); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(90px + var(--safe-b));
+  transform: translateX(-50%);
+  z-index: 90;
+  background: rgba(27, 33, 29, .92);
+  color: #fff;
+  font-size: 13.5px;
+  padding: 9px 18px;
+  border-radius: 20px;
+  max-width: 85vw;
+  text-align: center;
+  animation: toastIn .2s;
+}
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (min-width: 700px) {
+  .view { padding: 0 20px; }
+  .rec, .todo-item { padding: 14px 16px; }
+}
+</style>
 </head>
 <body>
 
-<header>
-  <div class="brand">
-    <span>📋 社区工作台账</span>
-    <span id="syncStatus" class="status-pill">未连接云端</span>
+<header class="app-header">
+  <div class="header-main">
+    <h1 id="pageTitle">记录</h1>
+    <p class="header-sub" id="headerSub"></p>
   </div>
-  <div class="header-actions">
-    <button id="btnSync" onclick="syncWithDrive()" disabled title="同步云端主数据并自动接收合并 inbox 中的新待办">🔄 立即同步</button>
-    <button id="btnAuth" class="primary" onclick="handleAuthClick()">☁️ 连接 Google Drive</button>
-    <button onclick="toggleConfig()">⚙️ 设置</button>
-  </div>
+  <button class="sync-btn" id="btnSync" aria-label="Google 网盘同步">
+    <i class="sync-dot" id="syncDot"></i>
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 18.5h9.6a3.9 3.9 0 00.6-7.75 5.6 5.6 0 00-10.7-1.2A3.95 3.95 0 007 18.5z"></path>
+      <path d="M12 11.5v4.2M10.3 13.9l1.7-1.7 1.7 1.7"></path>
+    </svg>
+    <span id="syncText">连网盘</span>
+  </button>
+  <button class="icon-btn" id="btnSettings" aria-label="设置">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="3.2"></circle>
+      <path d="M12 2.5v2.2M12 19.3v2.2M21.5 12h-2.2M4.7 12H2.5M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6M18.7 18.7l-1.6-1.6M6.9 6.9L5.3 5.3"></path>
+    </svg>
+  </button>
 </header>
 
-<div class="container">
-  <div id="configPanel" class="config-banner" style="display:none;">
-    <div style="display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap;">
-      <strong>OAuth Client ID：</strong>
-      <input type="text" id="clientIdInput" placeholder="粘贴你的 Google Cloud OAuth Client ID (xxx.apps.googleusercontent.com)" />
-      <button class="primary" onclick="saveClientId()">保存并重连</button>
+<main id="viewRecord" class="view is-active">
+  <section class="compose" id="compose">
+    <div class="compose-date">
+      <button class="date-step" id="composeDatePrev" aria-label="前一天">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <span id="composeDateLabel">今天</span>
+      <button class="date-step" id="composeDateNext" aria-label="后一天">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"></path></svg>
+      </button>
     </div>
-    <div style="font-size:12px;color:#92400e;">提示：首次填写后将保存在本机浏览器，支持刷新静默重连。</div>
+
+    <textarea id="composeText" rows="3" placeholder="今天做了什么？随手记一句就行；也可以直接粘贴整段会议记录，字数不限、换行保留"></textarea>
+
+    <div class="compose-images" id="composeImages"></div>
+
+    <div class="compose-cats" id="composeCats"></div>
+
+    <div class="place-block" id="placeBlock">
+      <div class="place-label">地点<span class="req">必选 · 可多选</span></div>
+      <div class="compose-cats" id="composeLocs"></div>
+      <div class="place-other-row" id="placeOtherRow" hidden>
+        <input type="text" id="placeOtherInput" placeholder="请输入具体地点" maxlength="30">
+      </div>
+    </div>
+
+    <div class="compose-foot">
+      <button class="chip-btn" id="btnTodoToggle">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"></path></svg>
+        待办
+      </button>
+      <label class="chip-btn as-label">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M3.5 17l4.6-4.2 3.6 3.2 3-2.4 3.8 3.4"></path></svg>
+        照片/视频/音频
+        <input type="file" id="fileInput" accept="image/*,video/*,audio/*" multiple hidden>
+      </label>
+      <div class="spacer"></div>
+      <button class="btn-primary" id="btnSave">保存</button>
+    </div>
+
+    <div class="due-row" id="dueRow" hidden>
+      <label for="dueInput">截止日期</label>
+      <input type="date" id="dueInput">
+      <button class="link-btn" id="btnClearDue">不设</button>
+    </div>
+  </section>
+
+  <div class="list-toolbar">
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+      <input type="search" id="searchInput" placeholder="搜索记录">
+    </div>
+    <select id="filterCat" aria-label="按类别筛选"></select>
   </div>
 
-  <div class="grid-layout">
-    <!-- 左侧新增面板 -->
-    <div class="panel">
-      <h2>新建台账 / 待办</h2>
-      <div class="form-group">
-        <label>事项内容</label>
-        <textarea id="inpText" placeholder="输入工作内容、12345工单要点或台账任务..."></textarea>
-      </div>
-      <div class="row-2">
-        <div class="form-group">
-          <label>工作分类</label>
-          <select id="inpCategory">
-            <option value="12345工单">12345工单</option>
-            <option value="台账材料">台账材料</option>
-            <option value="走访入户">走访入户</option>
-            <option value="矛盾调解">矛盾调解</option>
-            <option value="宣传动员">宣传动员</option>
-            <option value="会议培训">会议培训</option>
-            <option value="应急处置">应急处置</option>
-            <option value="楼道清理">楼道清理</option>
-            <option value="失能老人">失能老人</option>
-            <option value="其他">其他</option>
-          </select>
+  <div id="recordList" class="record-list"></div>
+</main>
+
+<main id="viewTodo" class="view">
+  <div id="todoBody" class="todo-body"></div>
+</main>
+
+<main id="viewReport" class="view">
+  <div class="report-controls">
+    <div class="segmented" id="periodSeg">
+      <button data-period="day" class="is-active">日报</button>
+      <button data-period="week">周报</button>
+      <button data-period="quarter">季报</button>
+      <button data-period="year">年报</button>
+    </div>
+    <div class="report-nav">
+      <button class="date-step" id="reportPrev" aria-label="上一期">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <span id="reportRange"></span>
+      <button class="date-step" id="reportNext" aria-label="下一期">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="report-actions">
+    <button class="chip-btn" id="btnCopyReport">复制文本</button>
+    <button class="chip-btn" id="btnDownloadReport">导出文件</button>
+  </div>
+
+  <article class="report-paper" id="reportPaper"></article>
+</main>
+
+<nav class="tabbar">
+  <button class="tab is-active" data-view="record">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5a2.5 2.5 0 012.5 2.5v12.5H7.5A2.5 2.5 0 015 17V4.5z"></path><path d="M9 8.5h6M9 12h4"></path></svg>
+    <span>记录</span>
+  </button>
+  <button class="tab" data-view="todo">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 12.5l2.6 2.6L16 9.6"></path></svg>
+    <span>待办</span>
+    <i class="tab-badge" id="todoBadge" hidden></i>
+  </button>
+  <button class="tab" data-view="report">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M9.3 20V4M14.7 20v-7M20 20V7"></path></svg>
+    <span>报告</span>
+  </button>
+</nav>
+
+<!-- 设置与 Google Drive 同步面板 -->
+<div class="sheet-mask" id="settingsMask" hidden></div>
+<section class="sheet" id="settingsSheet" hidden>
+  <div class="sheet-head">
+    <h2>设置与 Google 网盘同步</h2>
+    <button class="icon-btn" id="btnCloseSettings" aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </div>
+
+  <div class="sheet-body">
+    <div class="group">
+      <h3>Google Drive 网盘同步（全媒体：照片/视频/音频）</h3>
+      <div class="cloud-box" id="cloudBox"></div>
+      <div class="client-id-box">
+        <p class="hint" style="margin-top:0"><b>Google OAuth Client ID（已内置）：</b>连接后会自动在 Google Drive 根目录建立 <code>00_待办系统云端库</code> 文件夹，刷新页面会自动保持登录并静默续期。</p>
+        <div class="client-id-row">
+          <input type="text" id="googleClientIdInput" placeholder="xxx.apps.googleusercontent.com">
+          <button class="chip-btn" id="btnSaveClientId">保存 ID</button>
         </div>
-        <div class="form-group">
-          <label>涉及点位</label>
-          <input type="text" id="inpPlace" placeholder="如：六里2栋 / 社区" value="六里2栋" />
-        </div>
       </div>
-      <div class="row-2">
-        <div class="form-group">
-          <label>记录日期</label>
-          <input type="date" id="inpDate" />
-        </div>
-        <div class="form-group">
-          <label>截止日期 (选填)</label>
-          <input type="date" id="inpDue" />
-        </div>
-      </div>
-      <div class="checkbox-row">
-        <label><input type="checkbox" id="inpIsTodo" checked /> 列为待办事项</label>
-      </div>
-      <div class="form-group">
-        <label>附件上传 (图片 / 音频 / 视频)</label>
-        <input type="file" id="inpFiles" multiple accept="image/*,audio/*,video/*" />
-      </div>
-      <button class="primary" style="width:100%;justify-content:center;padding:10px;" onclick="addRecord()">➕ 保存并同步到云端</button>
     </div>
 
-    <!-- 右侧列表面板 -->
-    <div class="panel">
-      <div class="tabs">
-        <button class="tab active" data-filter="todo" onclick="setFilter('todo', this)">待办中 (<span id="cntTodo">0</span>)</button>
-        <button class="tab" data-filter="done" onclick="setFilter('done', this)">已完成 (<span id="cntDone">0</span>)</button>
-        <button class="tab" data-filter="all" onclick="setFilter('all', this)">全部记录 (<span id="cntAll">0</span>)</button>
+    <div class="group">
+      <h3>工作类别</h3>
+      <div id="catManage" class="cat-manage"></div>
+      <div class="add-cat">
+        <input type="text" id="newCatInput" placeholder="新增类别，如 志愿服务" maxlength="10">
+        <button class="chip-btn" id="btnAddCat">添加</button>
       </div>
+    </div>
 
-      <div class="toolbar">
-        <input type="text" id="searchInput" placeholder="搜索内容、点位或进度..." oninput="renderRecords()" />
-        <select id="catFilter" onchange="renderRecords()">
-          <option value="">全部分类</option>
-          <option value="12345工单">12345工单</option>
-          <option value="台账材料">台账材料</option>
-          <option value="走访入户">走访入户</option>
-          <option value="矛盾调解">矛盾调解</option>
-          <option value="宣传动员">宣传动员</option>
-          <option value="会议培训">会议培训</option>
-          <option value="应急处置">应急处置</option>
-          <option value="楼道清理">楼道清理</option>
-          <option value="失能老人">失能老人</option>
-          <option value="其他">其他</option>
-        </select>
+    <div class="group">
+      <h3>多媒体保存设置</h3>
+      <p class="hint">照片、视频、现场录音均可上传并同步到 Google Drive 网盘（单个文件上限 500MB）。</p>
+      <div class="btn-row">
+        <button class="chip-btn" id="btnQuality">照片画质：省空间</button>
       </div>
+      <p class="hint" id="qualityHint">省空间：照片长边压缩到 1600 像素，占用约为原图的十分之一；视频和音频始终按原文件保存。</p>
+    </div>
 
-      <div id="recordList" class="record-list"></div>
+    <div class="group">
+      <h3>数据备份与旧系统迁移</h3>
+      <p class="hint">支持直接导入原系统导出的《工作台账备份-日期.json》或《工作台账-云端备份-日期.json》，按记录 ID 自动去重合并并同步至网盘。</p>
+      <div class="btn-row">
+        <button class="chip-btn" id="btnExport">导出全部数据</button>
+        <label class="chip-btn as-label">
+          导入数据
+          <input type="file" id="importInput" accept="application/json,.json" hidden>
+        </label>
+      </div>
+      <p class="hint" id="storageInfo"></p>
+    </div>
+
+    <div class="group">
+      <h3>数据清理</h3>
+      <div class="btn-row">
+        <button class="chip-btn danger" id="btnClearAll">清空当前浏览器缓存</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 任务详情与进展补充 -->
+<div class="sheet-mask" id="taskMask" hidden></div>
+<section class="sheet" id="taskSheet" hidden>
+  <div class="sheet-head">
+    <h2>任务详情</h2>
+    <button class="icon-btn" id="btnCloseTask" aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </div>
+
+  <div class="sheet-body">
+    <div class="task-head" id="taskHead"></div>
+    <div class="timeline" id="taskTimeline"></div>
+  </div>
+
+  <div class="task-add">
+    <div class="task-add-date">
+      <span class="tad-label">这天干的</span>
+      <div class="compose-date">
+        <button class="date-step" id="taskDatePrev" aria-label="前一天">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"></path></svg>
+        </button>
+        <span id="taskDateLabel">今天</span>
+        <button class="date-step" id="taskDateNext" aria-label="后一天">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"></path></svg>
+        </button>
+      </div>
+    </div>
+    <textarea id="taskAddText" rows="2" placeholder="补充进展…也可以直接粘贴整段会议记录"></textarea>
+    <div class="compose-images" id="taskAddImages"></div>
+    <div class="compose-foot">
+      <label class="chip-btn as-label">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M3.5 17l4.6-4.2 3.6 3.2 3-2.4 3.8 3.4"></path></svg>
+        照片/视频/音频
+        <input type="file" id="taskFileInput" accept="image/*,video/*,audio/*" multiple hidden>
+      </label>
+      <span class="add-count" id="taskAddCount"></span>
+      <div class="spacer"></div>
+      <button class="btn-primary" id="btnTaskAdd">追加</button>
+    </div>
+  </div>
+</section>
+
+<!-- 另存分享网页 -->
+<div class="sheet-mask" id="shareMask" hidden></div>
+<section class="sheet" id="shareSheet" hidden>
+  <div class="sheet-head">
+    <h2>另存分享网页</h2>
+    <button class="icon-btn" id="btnCloseShare" aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </div>
+
+  <div class="sheet-body">
+    <p class="share-warn">将生成独立网页文件发给同事，<b>任何人打开都能看</b>。涉及居民姓名、电话、门牌号的内容，建议勾选脱敏。</p>
+
+    <div class="share-opts">
+      <label class="share-opt"><input type="checkbox" id="optPhotos" checked><span>包含照片</span></label>
+      <label class="share-opt"><input type="checkbox" id="optUpdates" checked><span>包含后续进展</span></label>
+      <label class="share-opt"><input type="checkbox" id="optPlaces" checked><span>包含地点</span></label>
+      <label class="share-opt"><input type="checkbox" id="optMask" checked><span>隐去手机号、身份证号、房号</span></label>
+    </div>
+
+    <div class="share-preview" id="sharePreview"></div>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="btnSaveHtml">另存为网页文件</button>
+    </div>
+  </div>
+</section>
+
+<!-- 自定义确认弹窗 -->
+<div class="modal-mask" id="confirmMask" hidden>
+  <div class="modal-card">
+    <div class="modal-title" id="confirmTitle">确认操作</div>
+    <div class="modal-body" id="confirmBody"></div>
+    <div class="modal-ops">
+      <button class="chip-btn" id="btnConfirmCancel">取消</button>
+      <button class="btn-primary" id="btnConfirmOk" style="padding:6px 16px;font-size:13.5px;">确定</button>
     </div>
   </div>
 </div>
 
-<!-- 进度追加弹窗 -->
-<dialog id="updateDialog">
-  <h3 style="margin-top:0;">追加办理进度</h3>
-  <input type="hidden" id="updRecordId" />
-  <div class="form-group">
-    <label>进度日期</label>
-    <input type="date" id="updDate" />
-  </div>
-  <div class="form-group">
-    <label>办理情况说明</label>
-    <textarea id="updText" placeholder="输入联系沟通结果、现场核实情况..."></textarea>
-  </div>
-  <div class="form-group">
-    <label>补充现场照片 / 录音 / 视频 (选填)</label>
-    <input type="file" id="updFiles" multiple accept="image/*,audio/*,video/*" />
-  </div>
-  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-    <button onclick="document.getElementById('updateDialog').close()">取消</button>
-    <button class="primary" onclick="submitUpdate()">确认追加</button>
-  </div>
-</dialog>
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lightbox-media" id="lightboxMedia"></div>
+</div>
 
-<!-- 媒体预览弹窗 -->
-<dialog id="mediaDialog">
-  <div style="display:flex;justify-content:space-between;align-items:center;">
-    <strong id="mediaTitle">附件预览</strong>
-    <button onclick="closeMediaDialog()">关闭</button>
-  </div>
-  <div id="mediaContainer" style="text-align:center;margin-top:10px;"></div>
-</dialog>
-
-<div id="toast" class="toast"></div>
+<div class="toast" id="toast" hidden></div>
 
 <script>
-  // ================== 配置与全局状态 ==================
-  // 如果你有固定的 Google Cloud Client ID，可直接填在下面引号中免去每次配置：
-  const DEFAULT_CLIENT_ID = "";
-  const SCOPES = "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive";
-  const ROOT_FOLDER_NAME = "00_待办系统云端库";
-  const MEDIA_FOLDER_NAME = "media";
-  const INBOX_FOLDER_NAME = "inbox";
-  const RECORDS_FILE_NAME = "records.json";
+(function () {
+  'use strict';
 
-  let CLIENT_ID = localStorage.getItem("cwl_client_id") || DEFAULT_CLIENT_ID;
-  let tokenClient = null;
-  let accessToken = sessionStorage.getItem("cwl_access_token") || "";
-  let tokenExpiry = Number(sessionStorage.getItem("cwl_token_expiry") || 0);
+  /* =========================================================
+     1. 通用工具与自定义确认弹窗
+     ========================================================= */
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function uuid() {
+    if (crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function hhmm(ts) {
+    var d = new Date(ts);
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
 
-  let folderIds = { root: null, media: null, inbox: null };
-  let recordsFileId = null;
+  function askConfirm(msg, title) {
+    return new Promise(function (resolve) {
+      var mask = $('#confirmMask');
+      $('#confirmTitle').textContent = title || '确认操作';
+      $('#confirmBody').textContent = msg;
+      mask.hidden = false;
+      function cleanup(ans) {
+        mask.hidden = true;
+        $('#btnConfirmOk').removeEventListener('click', onOk);
+        $('#btnConfirmCancel').removeEventListener('click', onCancel);
+        resolve(ans);
+      }
+      function onOk() { cleanup(true); }
+      function onCancel() { cleanup(false); }
+      $('#btnConfirmOk').addEventListener('click', onOk);
+      $('#btnConfirmCancel').addEventListener('click', onCancel);
+    });
+  }
 
-  let appData = {
-    app: "community-work-log",
-    version: 2,
-    updatedAt: new Date().toISOString(),
-    categories: ["走访入户", "矛盾调解", "宣传动员", "台账材料", "会议培训", "应急处置", "楼道清理", "12345工单", "失能老人", "其他"],
-    records: JSON.parse(localStorage.getItem("cwl_records_cache") || "[]")
+  /* =========================================================
+     2. 日期与本地规则识别
+     ========================================================= */
+  var WEEK_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function fromISO(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function todayISO() { return toISO(new Date()); }
+  function addDays(iso, n) { var d = fromISO(iso); d.setDate(d.getDate() + n); return toISO(d); }
+  function weekStartISO(iso) { var d = fromISO(iso); var off = (d.getDay() + 6) % 7; d.setDate(d.getDate() - off); return toISO(d); }
+  function quarterStartISO(iso) { var d = fromISO(iso); return d.getFullYear() + '-' + pad(Math.floor(d.getMonth() / 3) * 3 + 1) + '-01'; }
+  function yearStartISO(iso) { return fromISO(iso).getFullYear() + '-01-01'; }
+  function cnDate(iso) { var d = fromISO(iso); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function cnDateFull(iso) { var d = fromISO(iso); return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function weekday(iso) { return WEEK_CN[fromISO(iso).getDay()]; }
+  function relativeLabel(iso) {
+    var t = todayISO();
+    if (iso === t) return '今天';
+    if (iso === addDays(t, -1)) return '昨天';
+    if (iso === addDays(t, 1)) return '明天';
+    return '';
+  }
+  function daysBetween(a, b) { return Math.round((fromISO(b) - fromISO(a)) / 86400000); }
+
+  var DT = {
+    toISO: toISO, fromISO: fromISO, todayISO: todayISO, addDays: addDays,
+    weekStartISO: weekStartISO, quarterStartISO: quarterStartISO, yearStartISO: yearStartISO,
+    cnDate: cnDate, cnDateFull: cnDateFull, weekday: weekday, relativeLabel: relativeLabel, daysBetween: daysBetween
   };
 
-  let currentFilter = "todo";
+  var CATEGORY_HINTS = {
+    '走访入户': ['走访', '入户', '上门', '看望', '慰问', '探访', '独居', '空巢', '困难户', '低保', '残疾', '老人家里'],
+    '矛盾调解': ['调解', '矛盾', '纠纷', '投诉', '争吵', '协商', '邻里', '噪音', '漏水', '扰民', '反映'],
+    '宣传动员': ['宣传', '发放', '张贴', '通知', '活动', '组织', '动员', '讲座', '横幅', '海报', '倡议', '义诊', '志愿'],
+    '台账材料': ['台账', '材料', '报表', '填报', '汇总', '整理', '上报', '档案', '统计', '数据', '表格', '录入'],
+    '会议培训': ['会议', '开会', '培训', '学习', '参加', '汇报', '例会', '座谈', '部署会'],
+    '应急处置': ['应急', '突发', '抢险', '排查', '隐患', '安全', '消防', '防汛', '值守', '巡查', '处置'],
+    '楼道清理': ['楼道', '堆物', '堆料', '杂物', '清理', '清运', '卫生死角', '小广告', '飞线', '电动车', '消防通道', '乱堆', '占道'],
+    '12345工单': ['12345', '工单', '热线', '诉求', '派单', '接诉即办', '市民热线', '交办单']
+  };
 
-  // ================== 初始化 ==================
-  window.onload = () => {
-    const today = new Date().toISOString().slice(0, 10);
-    document.getElementById("inpDate").value = today;
-    document.getElementById("updDate").value = today;
+  function guessCategory(text, categories) {
+    if (!text) return null;
+    var best = null, bestScore = 0;
+    categories.forEach(function (cat) {
+      var hints = CATEGORY_HINTS[cat];
+      if (!hints) return;
+      var score = 0;
+      hints.forEach(function (h) { if (text.indexOf(h) !== -1) score += h.length; });
+      if (score > bestScore) { bestScore = score; best = cat; }
+    });
+    return best;
+  }
 
-    if (CLIENT_ID) {
-      document.getElementById("clientIdInput").value = CLIENT_ID;
-    } else {
-      document.getElementById("configPanel").style.display = "flex";
+  var CN_NUM_MAP = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7, '七': 7 };
+  function parseWeekdayTarget(text, base) {
+    var m = text.match(/(下下|下|这|本)?(?:周|星期|礼拜)([一二三四五六日天])/);
+    if (!m) return null;
+    var prefix = m[1] || '';
+    var target = CN_NUM_MAP[m[2]];
+    var cur = fromISO(base);
+    var curIdx = (cur.getDay() + 6) % 7 + 1;
+    var start = weekStartISO(base);
+    var offsetWeeks = prefix === '下下' ? 2 : prefix === '下' ? 1 : (prefix === '这' || prefix === '本') ? 0 : (target >= curIdx ? 0 : 1);
+    return addDays(start, offsetWeeks * 7 + target - 1);
+  }
+
+  function detectDue(text, baseISO) {
+    if (!text) return null;
+    var base = baseISO || todayISO();
+    var rel = text.match(/(大后天|后天|明天|明天前|明日|今天|今日|当天)/);
+    if (rel) {
+      var w = rel[1];
+      if (w.indexOf('大后天') === 0) return addDays(base, 3);
+      if (w.indexOf('后天') === 0) return addDays(base, 2);
+      if (w.indexOf('明') === 0) return addDays(base, 1);
+      return base;
+    }
+    var inDays = text.match(/(\d+)\s*天[后内之]/);
+    if (inDays) return addDays(base, parseInt(inDays[1], 10));
+    var wk = parseWeekdayTarget(text, base);
+    if (wk) return wk;
+    var md = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]/);
+    if (md) {
+      var y = fromISO(base).getFullYear();
+      var cand = y + '-' + pad(+md[1]) + '-' + pad(+md[2]);
+      if (daysBetween(base, cand) < -180) cand = (y + 1) + '-' + pad(+md[1]) + '-' + pad(+md[2]);
+      return cand;
+    }
+    if (/月底/.test(text)) {
+      var d = fromISO(base);
+      return toISO(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+    }
+    if (/下周/.test(text)) return addDays(weekStartISO(base), 7);
+    if (/下个月|下月/.test(text)) {
+      var dd = fromISO(base);
+      return toISO(new Date(dd.getFullYear(), dd.getMonth() + 1, 1));
+    }
+    return null;
+  }
+
+  var OTHER_PLACE = '其他';
+  function guessPlaces(text) {
+    if (!text) return [];
+    var hits = [];
+    for (var n = 2; n <= 4; n++) {
+      var re = new RegExp('六里\\s*' + n + '\\s*(?:栋|号楼|楼)|(?:^|[^0-9])' + n + '\\s*栋');
+      if (re.test(text)) hits.push('六里' + n + '栋');
+    }
+    if (/街道|办事处/.test(text)) hits.push('街道');
+    return hits;
+  }
+
+  function placeLabels(rec) {
+    var arr = (rec && Array.isArray(rec.places)) ? rec.places.slice() : [];
+    var custom = (rec && rec.placeCustom) ? String(rec.placeCustom).trim() : '';
+    if (!arr.length) return [];
+    if (arr.indexOf(OTHER_PLACE) !== -1 && custom) {
+      arr = arr.map(function (p) { return p === OTHER_PLACE ? custom : p; });
+    }
+    return arr;
+  }
+
+  function placeText(rec, sep) {
+    var a = placeLabels(rec);
+    return a.length ? a.join(sep || '、') : '';
+  }
+
+  function maskPrivate(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/(\d{6})\d{11}[\dXx]/g, '$1********')
+      .replace(/(1\d{2})\d{4}(\d{4})/g, '$1****$2')
+      .replace(/(\d{3,4})\s*(室|门|户)/g, '***$2');
+  }
+
+  var Parser = {
+    guessCategory: guessCategory, detectDue: detectDue, guessPlaces: guessPlaces,
+    placeLabels: placeLabels, placeText: placeText, maskPrivate: maskPrivate
+  };
+
+  /* =========================================================
+     3. 报告生成模块
+     ========================================================= */
+  var Report = (function () {
+    function rangeOf(period, anchor) {
+      if (period === 'week') {
+        var s = DT.weekStartISO(anchor);
+        return { start: s, end: DT.addDays(s, 6) };
+      }
+      if (period === 'quarter') {
+        var qs = DT.quarterStartISO(anchor);
+        var d = DT.fromISO(qs);
+        return { start: qs, end: DT.toISO(new Date(d.getFullYear(), d.getMonth() + 3, 0)) };
+      }
+      if (period === 'year') {
+        var ys = DT.yearStartISO(anchor);
+        return { start: ys, end: ys.slice(0, 4) + '-12-31' };
+      }
+      return { start: anchor, end: anchor };
     }
 
-    renderRecords();
-    initGoogleIdentity();
-  };
+    function rangeLabel(period, range) {
+      if (period === 'day') return DT.cnDateFull(range.start) + ' ' + DT.weekday(range.start);
+      if (period === 'week') {
+        var a = DT.fromISO(range.start), b = DT.fromISO(range.end);
+        var sameYear = a.getFullYear() === b.getFullYear();
+        return a.getFullYear() + '年' + (a.getMonth() + 1) + '月' + a.getDate() + '日 — ' +
+          (sameYear ? '' : b.getFullYear() + '年') + (b.getMonth() + 1) + '月' + b.getDate() + '日';
+      }
+      if (period === 'quarter') {
+        var q = Math.floor(DT.fromISO(range.start).getMonth() / 3) + 1;
+        return DT.fromISO(range.start).getFullYear() + '年第' + '一二三四'[q - 1] + '季度（' +
+          DT.cnDate(range.start) + ' — ' + DT.cnDate(range.end) + '）';
+      }
+      return range.start.slice(0, 4) + '年度';
+    }
 
-  function toggleConfig() {
-    const el = document.getElementById("configPanel");
-    el.style.display = el.style.display === "none" ? "flex" : "none";
-  }
+    var PERIOD_TITLE = { day: '工作日报', week: '工作周报', quarter: '工作季报', year: '工作年报' };
+    var PERIOD_WORD = { day: '本日', week: '本周', quarter: '本季度', year: '本年度' };
+    var CN_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
-  function saveClientId() {
-    const val = document.getElementById("clientIdInput").value.trim();
-    if (!val) return showToast("请输入有效的 Client ID");
-    CLIENT_ID = val;
-    localStorage.setItem("cwl_client_id", CLIENT_ID);
-    document.getElementById("configPanel").style.display = "none";
-    initGoogleIdentity();
-    handleAuthClick();
-  }
+    function mediaCountOf(rec) { return (rec.imageIds && rec.imageIds.length) || 0; }
+    function lastUpdateAt(rec) {
+      var us = rec && rec.updates;
+      return (us && us.length) ? (us[us.length - 1].at || null) : null;
+    }
+    function updDate(u) { return !u ? '' : (u.date || (u.at ? DT.toISO(new Date(u.at)) : '')); }
+    function finishDate(r) {
+      if (!r || !r.done) return null;
+      if (r.doneAt) return DT.toISO(new Date(r.doneAt));
+      if (r.updatedAt) return DT.toISO(new Date(r.updatedAt));
+      return r.date || null;
+    }
+    function clip(s, n) {
+      s = String(s || '').replace(/\s+/g, ' ').trim();
+      return s.length > n ? s.slice(0, n) + '…' : s;
+    }
+    function updSuffix(s) {
+      if (!s.upd) return '';
+      var t = s.lastUpdAt ? '，最近 ' + DT.cnDate(DT.toISO(new Date(s.lastUpdAt))) : '';
+      return '（含 ' + s.upd + ' 次进展补充' + t + '）';
+    }
 
-  function initGoogleIdentity() {
-    if (!CLIENT_ID) return;
-    const waitGsi = setInterval(() => {
-      if (window.google && google.accounts && google.accounts.oauth2) {
-        clearInterval(waitGsi);
-        tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: CLIENT_ID,
-          scope: SCOPES,
-          callback: async (resp) => {
-            if (resp.error) {
-              setStatus("授权失败: " + resp.error, "error");
-              return;
-            }
-            accessToken = resp.access_token;
-            tokenExpiry = Date.now() + (resp.expires_in - 60) * 1000;
-            sessionStorage.setItem("cwl_access_token", accessToken);
-            sessionStorage.setItem("cwl_token_expiry", String(tokenExpiry));
-            onAuthorized();
-          }
+    function build(period, anchor, records, categories) {
+      var range = rangeOf(period, anchor);
+      var inRange = records.filter(function (r) { return r.date >= range.start && r.date <= range.end; });
+      var asc = inRange.slice().sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        return a.createdAt - b.createdAt;
+      });
+
+      var photoTotal = asc.reduce(function (n, r) { return n + mediaCountOf(r); }, 0);
+      var progress = [];
+      records.forEach(function (r) {
+        (r.updates || []).forEach(function (u) {
+          var d = updDate(u);
+          if (d && d >= range.start && d <= range.end) progress.push({ rec: r, u: u, date: d });
         });
+      });
+      progress.sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        return (a.u.at || 0) - (b.u.at || 0);
+      });
 
-        // 刷新页面时静默重连
-        if (accessToken && Date.now() < tokenExpiry) {
-          onAuthorized();
-        } else if (localStorage.getItem("cwl_was_connected") === "1") {
-          tokenClient.requestAccessToken({ prompt: "" });
-        }
+      var finishes = records.filter(function (r) {
+        var d = finishDate(r);
+        if (!d || d < range.start || d > range.end) return false;
+        if (r.isTodo) return true;
+        return d !== r.date;
+      }).sort(function (a, b) { return (a.doneAt || a.updatedAt || 0) - (b.doneAt || b.updatedAt || 0); });
+
+      var updPhotoTotal = progress.reduce(function (n, p) { return n + ((p.u.imageIds && p.u.imageIds.length) || 0); }, 0);
+      var catCount = {};
+      function countCat(c) { catCount[c] = (catCount[c] || 0) + 1; }
+      asc.forEach(function (r) { countCat(r.category || '未分类'); });
+      progress.forEach(function (p) { countCat(p.rec.category || '未分类'); });
+      var catOrder = categories.filter(function (c) { return catCount[c]; });
+      Object.keys(catCount).forEach(function (c) { if (catOrder.indexOf(c) === -1) catOrder.push(c); });
+
+      var placeCount = {}, placeOrder = [];
+      function countPlace(rec) {
+        var ps = Parser.placeLabels(rec);
+        if (!ps.length) ps = ['未填地点'];
+        ps.forEach(function (p) {
+          if (placeCount[p] == null) { placeCount[p] = 0; placeOrder.push(p); }
+          placeCount[p]++;
+        });
       }
-    }, 200);
-  }
+      asc.forEach(countPlace);
+      progress.forEach(function (p) { countPlace(p.rec); });
 
-  function handleAuthClick() {
-    if (!CLIENT_ID) {
-      document.getElementById("configPanel").style.display = "flex";
-      return showToast("请先填写 OAuth Client ID");
-    }
-    if (!tokenClient) return showToast("Google 授权组件加载中，请稍候...");
-    tokenClient.requestAccessToken({ prompt: accessToken ? "" : "consent" });
-  }
+      var pending = records.filter(function (r) { return r.isTodo && !r.done && r.date <= range.end; })
+        .sort(function (a, b) { var ad = a.due || a.date, bd = b.due || b.date; return ad < bd ? -1 : ad > bd ? 1 : 0; });
 
-  async function onAuthorized() {
-    localStorage.setItem("cwl_was_connected", "1");
-    setStatus("已连接云端", "connected");
-    document.getElementById("btnAuth").textContent = "✅ 已连接";
-    document.getElementById("btnSync").disabled = false;
-    await syncWithDrive();
-  }
+      var title = PERIOD_TITLE[period];
+      var sub = rangeLabel(period, range);
+      var word = PERIOD_WORD[period];
+      var mediaTotal = photoTotal + updPhotoTotal;
+      var workTotal = asc.length + progress.length;
 
-  function setStatus(text, cls = "") {
-    const el = document.getElementById("syncStatus");
-    el.textContent = text;
-    el.className = "status-pill " + cls;
-  }
-
-  function showToast(msg) {
-    const t = document.getElementById("toast");
-    t.textContent = msg;
-    t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 3200);
-  }
-
-  // ================== Google Drive API 封装 ==================
-  async function driveFetch(url, options = {}) {
-    if (!accessToken || Date.now() >= tokenExpiry) {
-      throw new Error("登录已过期，请点击“连接 Google Drive”重新授权");
-    }
-    const headers = Object.assign({}, options.headers || {}, {
-      Authorization: "Bearer " + accessToken
-    });
-    const res = await fetch(url, { ...options, headers });
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Drive API 错误 (${res.status}): ${errText}`);
-    }
-    return res;
-  }
-
-  async function ensureFoldersAndRecords() {
-    // 1. 查找根目录 00_待办系统云端库（按创建时间升序取最早建的主目录，避免重复目录干扰）
-    const qRoot = encodeURIComponent(`name='${ROOT_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-    const resRoot = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${qRoot}&orderBy=createdTime asc&fields=files(id,name,createdTime)`);
-    const dataRoot = await resRoot.json();
-
-    if (dataRoot.files && dataRoot.files.length > 0) {
-      folderIds.root = dataRoot.files[0].id;
-    } else {
-      folderIds.root = await createDriveFolder(ROOT_FOLDER_NAME, null);
-    }
-
-    // 2. 查找或创建 media 和 inbox 子目录
-    const qSub = encodeURIComponent(`'${folderIds.root}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-    const resSub = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${qSub}&fields=files(id,name)`);
-    const dataSub = await resSub.json();
-    for (const f of (dataSub.files || [])) {
-      if (f.name === MEDIA_FOLDER_NAME) folderIds.media = f.id;
-      if (f.name === INBOX_FOLDER_NAME) folderIds.inbox = f.id;
-    }
-    if (!folderIds.media) folderIds.media = await createDriveFolder(MEDIA_FOLDER_NAME, folderIds.root);
-    if (!folderIds.inbox) folderIds.inbox = await createDriveFolder(INBOX_FOLDER_NAME, folderIds.root);
-
-    // 3. 查找 records.json
-    const qRec = encodeURIComponent(`'${folderIds.root}' in parents and name='${RECORDS_FILE_NAME}' and trashed=false`);
-    const resRec = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${qRec}&fields=files(id,name)`);
-    const dataRec = await resRec.json();
-    if (dataRec.files && dataRec.files.length > 0) {
-      recordsFileId = dataRec.files[0].id;
-    } else {
-      recordsFileId = await uploadJsonFile(RECORDS_FILE_NAME, folderIds.root, appData);
-    }
-  }
-
-  async function createDriveFolder(name, parentId) {
-    const metadata = { name, mimeType: "application/vnd.google-apps.folder" };
-    if (parentId) metadata.parents = [parentId];
-    const res = await driveFetch("https://www.googleapis.com/drive/v3/files", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(metadata)
-    });
-    const data = await res.json();
-    return data.id;
-  }
-
-  async function uploadJsonFile(name, parentId, jsonObj, existingFileId = null) {
-    const metadata = { name, mimeType: "application/json" };
-    if (!existingFileId && parentId) metadata.parents = [parentId];
-
-    const boundary = "-------314159265358979323846";
-    const body =
-      `--${boundary}
-Content-Type: application/json; charset=UTF-8
-
-${JSON.stringify(metadata)}
-` +
-      `--${boundary}
-Content-Type: application/json; charset=UTF-8
-
-${JSON.stringify(jsonObj, null, 2)}
-` +
-      `--${boundary}--`;
-
-    const url = existingFileId
-      ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart`
-      : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
-
-    const res = await driveFetch(url, {
-      method: existingFileId ? "PATCH" : "POST",
-      headers: { "Content-Type": `multipart/related; boundary="${boundary}"` },
-      body
-    });
-    const data = await res.json();
-    return data.id;
-  }
-
-  async function uploadBinaryFile(file, targetName, parentId) {
-    const metadata = { name: targetName, parents: [parentId] };
-    const form = new FormData();
-    form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-    form.append("file", file);
-
-    const res = await driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
-      method: "POST",
-      body: form
-    });
-    return await res.json();
-  }
-
-  // ================== 核心同步与【自动收件】合并逻辑 ==================
-  async function syncWithDrive() {
-    try {
-      setStatus("正在同步...", "syncing");
-      await ensureFoldersAndRecords();
-
-      // 1. 读取云端 records.json
-      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${recordsFileId}?alt=media`);
-      const cloudData = await res.json();
-      if (cloudData && Array.isArray(cloudData.records)) {
-        appData = cloudData;
-      }
-
-      // 2. 自动扫描 inbox 文件夹并合并新待办/进度追加
-      const mergedCount = await processInboxInternal();
-
-      // 3. 保存缓存并刷新界面
-      localStorage.setItem("cwl_records_cache", JSON.stringify(appData.records));
-      renderRecords();
-      setStatus("云端已同步", "connected");
-      if (mergedCount > 0) {
-        showToast(`✅ 同步完成，并自动接收合并了 ${mergedCount} 条新指令`);
+      var overview = [];
+      if (!workTotal && !finishes.length) {
+        overview.push(word + '暂无工作记录。');
       } else {
-        showToast("✅ 云端数据已同步");
+        var head = [];
+        if (asc.length) head.push('新增记录 ' + asc.length + ' 项');
+        if (progress.length) head.push('推进长期任务 ' + progress.length + ' 次');
+        if (finishes.length) head.push('办结 ' + finishes.length + ' 项');
+        overview.push(word + '工作：' + head.join('、') + (mediaTotal ? '，留存现场附件 ' + mediaTotal + ' 份' : '') + '。');
+        if (catOrder.length) overview.push('按类别分布：' + catOrder.map(function (c) { return c + ' ' + catCount[c] + ' 项'; }).join('、') + '。');
+        if (placeOrder.length) overview.push('按地点分布：' + placeOrder.map(function (p) { return p + ' ' + placeCount[p] + ' 项'; }).join('、') + '。');
+        if (pending.length) overview.push('截至本次统计，尚有 ' + pending.length + ' 项待办未办结。');
       }
-    } catch (err) {
-      console.error(err);
-      setStatus("同步异常", "error");
-      showToast(err.message);
-    }
-  }
 
-  async function processInboxInternal() {
-    const qInbox = encodeURIComponent(`'${folderIds.inbox}' in parents and trashed=false`);
-    const resList = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${qInbox}&orderBy=createdTime asc&fields=files(id,name,mimeType)`);
-    const listData = await resList.json();
-    const files = listData.files || [];
-    if (files.length === 0) return 0;
-
-    let processedFiles = 0;
-
-    for (const file of files) {
-      try {
-        const contentRes = await driveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
-        const payload = await contentRes.json();
-
-        // 兼容单条对象、数组或 { records: [...] } 格式
-        const items = Array.isArray(payload) ? payload : (Array.isArray(payload.records) ? payload.records : [payload]);
-
-        for (const item of items) {
-          if (!item || typeof item !== "object") continue;
-
-          // 情况 A：增量进度追加 (action === "append_update")
-          if (item.action === "append_update" && item.targetRecordId && item.update) {
-            const target = appData.records.find(r => r.id === item.targetRecordId);
-            if (target) {
-              target.updates = target.updates || [];
-              if (!target.updates.some(u => u.id === item.update.id)) {
-                target.updates.push(item.update);
-              }
-              if (Array.isArray(item.update.imageIds) && item.update.imageIds.length > 0) {
-                target.imageIds = Array.from(new Set([...(target.imageIds || []), ...item.update.imageIds]));
-              }
-              target.updatedAt = Date.now();
-              target.clientUpdatedAt = Date.now();
-            }
-          }
-          // 情况 B：新增待办或事件记录
-          else if (item.text) {
-            const newRec = normalizeRecord(item);
-            const existIdx = appData.records.findIndex(r => r.id === newRec.id);
-            if (existIdx >= 0) {
-              appData.records[existIdx] = { ...appData.records[existIdx], ...newRec };
-            } else {
-              appData.records.unshift(newRec);
-            }
-          }
-        }
-
-        // 合并成功后，将 inbox 中的该文件移入回收站（清空收件箱，避免重复合并）
-        await driveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ trashed: true })
+      var sections = [];
+      if (period === 'day' || period === 'week') {
+        asc.forEach(function (r) {
+          sections.push({
+            cat: r.category || '未分类', date: r.date, text: r.text || '（仅附件）',
+            photos: mediaCountOf(r), todo: r.isTodo, done: r.done, loc: Parser.placeText(r),
+            upd: (r.updates && r.updates.length) || 0, lastUpdAt: lastUpdateAt(r)
+          });
         });
-        processedFiles++;
-      } catch (fileErr) {
-        console.warn("跳过无法解析的收件箱文件:", file.name, fileErr);
+      } else {
+        catOrder.forEach(function (c) {
+          var list = asc.filter(function (r) { return (r.category || '未分类') === c; });
+          list.slice(0, 40).forEach(function (r) {
+            sections.push({
+              cat: c, date: r.date, text: r.text || '（仅附件）',
+              photos: mediaCountOf(r), todo: r.isTodo, done: r.done, loc: Parser.placeText(r),
+              upd: (r.updates && r.updates.length) || 0, lastUpdAt: lastUpdateAt(r)
+            });
+          });
+          if (list.length > 40) sections.push({ cat: c, overflow: list.length - 40 });
+        });
       }
+
+      var L = [], secNo = 0;
+      function sec(t) { secNo++; L.push(''); L.push(CN_NUM[secNo] + '、' + t); }
+      L.push(title); L.push(sub);
+      sec('工作概况'); overview.forEach(function (p) { L.push(p); });
+      sec('工作事项');
+      if (!sections.length) {
+        L.push('（无）');
+      } else if (period === 'day' || period === 'week') {
+        sections.forEach(function (s) {
+          var flag = s.todo ? (s.done ? '〔已办结〕' : '〔待办〕') : '';
+          L.push(DT.cnDate(s.date) + ' 【' + s.cat + '】' + (s.loc ? '〔' + s.loc + '〕' : '') + flag + ' ' + s.text +
+            (s.photos ? '（附件 ' + s.photos + ' 份）' : '') + updSuffix(s));
+        });
+      } else {
+        var curCat = null;
+        sections.forEach(function (s) {
+          if (s.overflow) { L.push('　　……另有 ' + s.overflow + ' 项未逐一列出，可在原始记录中查看。'); return; }
+          if (s.cat !== curCat) { curCat = s.cat; L.push(''); L.push('【' + s.cat + '】'); }
+          var flag = s.todo ? (s.done ? '〔已办结〕' : '〔待办〕') : '';
+          L.push(DT.cnDate(s.date) + ' ' + (s.loc ? '〔' + s.loc + '〕' : '') + flag + s.text +
+            (s.photos ? '（附件 ' + s.photos + ' 份）' : '') + updSuffix(s));
+        });
+      }
+
+      if (progress.length) {
+        sec(word + '推进事项');
+        progress.forEach(function (p, i) {
+          var r = p.rec, loc = Parser.placeText(r), ph = (p.u.imageIds && p.u.imageIds.length) || 0;
+          L.push((i + 1) + '. ' + DT.cnDate(p.date) + ' 【' + (r.category || '未分类') + '】' +
+            (loc ? '〔' + loc + '〕' : '') + '推进「' + clip(r.text || '（仅附件）', 24) + '」→ ' + (p.u.text || '（仅附件）') +
+            (ph ? '（附件 ' + ph + ' 份）' : '') + '（任务建立于 ' + DT.cnDate(r.date) + '）');
+        });
+      }
+
+      if (finishes.length) {
+        sec(word + '办结事项');
+        finishes.forEach(function (r, i) {
+          var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
+          L.push((i + 1) + '. ' + DT.cnDate(finishDate(r)) + ' 【' + (r.category || '未分类') + '】' +
+            (loc ? '〔' + loc + '〕' : '') + clip(r.text || '（仅附件）', 40) + (upd ? '（累计推进 ' + upd + ' 次）' : ''));
+        });
+      }
+
+      sec('未完成事项');
+      var lateRef = range.end < DT.todayISO() ? range.end : DT.todayISO();
+      if (!pending.length) {
+        L.push('无。');
+      } else {
+        pending.forEach(function (r, i) {
+          var due = r.due ? '应于' + DT.cnDate(r.due) + '前完成' : '记录于' + DT.cnDate(r.date) + '，未设截止日';
+          var late = r.due ? DT.daysBetween(r.due, lateRef) : 0;
+          var lateTxt = late > 0 ? '，已逾期 ' + late + ' 天' : '';
+          var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
+          L.push((i + 1) + '. ' + (r.text || '（仅附件）') + (loc ? '〔' + loc + '〕' : '') +
+            (upd ? '（已推进 ' + upd + ' 次' + (lastUpdateAt(r) ? '，最近 ' + DT.cnDate(DT.toISO(new Date(lastUpdateAt(r)))) : '') + '）' : '') +
+            '（' + due + lateTxt + '）');
+        });
+      }
+
+      L.push('');
+      L.push('说明：本报告由 ' + asc.length + ' 条新增记录、' + progress.length + ' 次进展补充、' +
+        finishes.length + ' 项办结自动汇总生成，所有数字均可回溯至原始记录。');
+
+      var H = [], hSec = 0;
+      function hsec(t) { hSec++; H.push('<div class="rp-sec">' + CN_NUM[hSec] + '、' + esc(t) + '</div>'); }
+      H.push('<h2>' + esc('社区' + title) + '</h2>');
+      H.push('<div class="rp-sub">' + esc(sub) + '</div>');
+      hsec('工作概况'); overview.forEach(function (p) { H.push('<p>' + esc(p) + '</p>'); });
+      hsec('工作事项');
+      if (!sections.length) {
+        H.push('<p class="rp-muted">本期没有记录。</p>');
+      } else if (period === 'day' || period === 'week') {
+        sections.forEach(function (s) {
+          H.push('<div class="rp-item"><span class="rp-muted">' + esc(DT.cnDate(s.date)) + '</span> <b>【' + esc(s.cat) + '】</b> ' +
+            (s.loc ? '<span class="rp-place">' + esc(s.loc) + '</span> ' : '') +
+            (s.todo ? '<span class="rp-muted">' + (s.done ? '〔已办结〕' : '〔待办〕') + '</span> ' : '') +
+            esc(s.text) + (s.photos ? ' <span class="rp-muted">（附件 ' + s.photos + ' 份）</span>' : '') +
+            (s.upd ? ' <span class="rp-muted">' + esc(updSuffix(s)) + '</span>' : '') + '</div>');
+        });
+      } else {
+        var cur = null;
+        sections.forEach(function (s) {
+          if (s.overflow) { H.push('<p class="rp-muted" style="margin:4px 0 12px 2px">……另有 ' + s.overflow + ' 项未逐一列出</p>'); return; }
+          if (s.cat !== cur) { cur = s.cat; H.push('<p style="margin:14px 0 6px"><b>【' + esc(s.cat) + '】</b></p>'); }
+          H.push('<div class="rp-item"><span class="rp-muted">' + esc(DT.cnDate(s.date)) + '</span> ' +
+            (s.loc ? '<span class="rp-place">' + esc(s.loc) + '</span> ' : '') +
+            (s.todo ? '<span class="rp-muted">' + (s.done ? '〔已办结〕' : '〔待办〕') + '</span> ' : '') +
+            esc(s.text) + (s.photos ? ' <span class="rp-muted">（附件 ' + s.photos + ' 份）</span>' : '') +
+            (s.upd ? ' <span class="rp-muted">' + esc(updSuffix(s)) + '</span>' : '') + '</div>');
+        });
+      }
+
+      if (progress.length) {
+        hsec(word + '推进事项');
+        progress.forEach(function (p, i) {
+          var r = p.rec, loc = Parser.placeText(r), ph = (p.u.imageIds && p.u.imageIds.length) || 0;
+          H.push('<div class="rp-item">' + (i + 1) + '. <span class="rp-muted">' + esc(DT.cnDate(p.date)) + '</span> <b>【' + esc(r.category || '未分类') + '】</b> ' +
+            (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') + '推进「' + esc(clip(r.text || '（仅附件）', 24)) + '」→ ' +
+            esc(p.u.text || '（仅附件）') + (ph ? ' <span class="rp-muted">（附件 ' + ph + ' 份）</span>' : '') +
+            ' <span class="rp-muted">（任务建立于 ' + esc(DT.cnDate(r.date)) + '）</span><button class="rp-jump" data-jump="' + esc(r.id) + '">查看</button></div>');
+        });
+      }
+
+      if (finishes.length) {
+        hsec(word + '办结事项');
+        finishes.forEach(function (r, i) {
+          var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
+          H.push('<div class="rp-item">' + (i + 1) + '. <span class="rp-muted">' + esc(DT.cnDate(finishDate(r))) + '</span> <b>【' + esc(r.category || '未分类') + '】</b> ' +
+            (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') + esc(clip(r.text || '（仅附件）', 40)) +
+            (upd ? ' <span class="rp-muted">（累计推进 ' + upd + ' 次）</span>' : '') + '<button class="rp-jump" data-jump="' + esc(r.id) + '">查看</button></div>');
+        });
+      }
+
+      hsec('未完成事项');
+      if (!pending.length) {
+        H.push('<p class="rp-muted">无。</p>');
+      } else {
+        pending.forEach(function (r, i) {
+          var due = r.due ? '应于' + DT.cnDate(r.due) + '前完成' : '记录于' + DT.cnDate(r.date) + '，未设截止日';
+          var late = r.due ? DT.daysBetween(r.due, lateRef) : 0;
+          var lateTxt = late > 0 ? '，<span style="color:#B3352F">已逾期 ' + late + ' 天</span>' : '';
+          var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
+          H.push('<div class="rp-item">' + (i + 1) + '. ' + esc(r.text || '（仅附件）') +
+            (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') +
+            (upd ? '<span class="rp-muted">已推进 ' + upd + ' 次' + (lastUpdateAt(r) ? '，最近 ' + esc(DT.cnDate(DT.toISO(new Date(lastUpdateAt(r))))) : '') + '</span> ' : '') +
+            '<span class="rp-muted">（' + esc(due) + lateTxt + '）</span></div>');
+        });
+      }
+      H.push('<div class="rp-foot">本报告由 ' + asc.length + ' 条工作记录自动汇总生成，所有数字均可回溯至原始记录。</div>');
+
+      return { title: '社区' + title, sub: sub, range: range, html: H.join(''), text: L.join('\n') };
+    }
+    return { build: build };
+  })();
+
+  /* =========================================================
+     4. 本地数据库引擎 (IndexedDB 缓存 + 墓碑同步支持)
+     ========================================================= */
+  var DB = (function () {
+    var DB_NAME = 'community-work-log';
+    var DB_VER = 1;
+    var _db = null;
+    var _mem = { records: new Map(), images: new Map(), meta: new Map() };
+    var _useMem = false;
+
+    function open() {
+      if (_db) return Promise.resolve(_db);
+      if (_useMem || typeof indexedDB === 'undefined' || !indexedDB) {
+        _useMem = true;
+        return Promise.resolve(null);
+      }
+      return new Promise(function (resolve) {
+        try {
+          var req = indexedDB.open(DB_NAME, DB_VER);
+          req.onupgradeneeded = function (e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains('records')) {
+              var s = db.createObjectStore('records', { keyPath: 'id' });
+              s.createIndex('date', 'date');
+              s.createIndex('createdAt', 'createdAt');
+            }
+            if (!db.objectStoreNames.contains('images')) {
+              var i = db.createObjectStore('images', { keyPath: 'id' });
+              i.createIndex('recordId', 'recordId');
+            }
+            if (!db.objectStoreNames.contains('meta')) {
+              db.createObjectStore('meta', { keyPath: 'key' });
+            }
+          };
+          req.onsuccess = function () { _db = req.result; resolve(_db); };
+          req.onerror = function () { _useMem = true; resolve(null); };
+        } catch (e) {
+          _useMem = true;
+          resolve(null);
+        }
+      });
     }
 
-    if (processedFiles > 0) {
-      appData.updatedAt = new Date().toISOString();
-      await uploadJsonFile(RECORDS_FILE_NAME, folderIds.root, appData, recordsFileId);
-      localStorage.setItem("cwl_records_cache", JSON.stringify(appData.records));
+    function run(storeName, mode, fn, memFn) {
+      return open().then(function (db) {
+        if (!db || _useMem) return Promise.resolve(memFn());
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(storeName, mode);
+          var store = tx.objectStore(storeName);
+          var out;
+          try { out = fn(store); } catch (err) { reject(err); return; }
+          tx.oncomplete = function () { resolve(out && out.__req ? out.__req.result : out); };
+          tx.onerror = function () { reject(tx.error); };
+        });
+      });
     }
 
-    return processedFiles;
-  }
+    function wrap(req) { return { __req: req }; }
 
-  function normalizeRecord(raw) {
-    const now = Date.now();
+    function sortRecords(list) {
+      list.sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+        return b.createdAt - a.createdAt;
+      });
+      return list;
+    }
+
     return {
-      id: raw.id || generateUUID(),
-      date: raw.date || new Date().toISOString().slice(0, 10),
-      text: raw.text || "",
-      category: raw.category || "其他",
-      places: Array.isArray(raw.places) ? raw.places : (raw.place ? [raw.place] : ["社区"]),
-      placeCustom: raw.placeCustom || "",
-      isTodo: raw.isTodo !== undefined ? Boolean(raw.isTodo) : true,
-      done: Boolean(raw.done),
-      due: raw.due || null,
-      updates: Array.isArray(raw.updates) ? raw.updates : [],
-      imageIds: Array.isArray(raw.imageIds) ? raw.imageIds : [],
-      shareId: raw.shareId || null,
-      sharedAt: raw.sharedAt || 0,
-      createdAt: raw.createdAt || now,
-      updatedAt: now,
-      syncDirty: 0,
-      clientUpdatedAt: now
+      init: open,
+      putRecord: function (rec) {
+        rec.syncDirty = 1;
+        rec.clientUpdatedAt = Date.now();
+        return run('records', 'readwrite',
+          function (s) { return wrap(s.put(rec)); },
+          function () { _mem.records.set(rec.id, JSON.parse(JSON.stringify(rec))); return rec; }
+        ).then(function () { return rec; });
+      },
+      putRecordRaw: function (rec) {
+        return run('records', 'readwrite',
+          function (s) { return wrap(s.put(rec)); },
+          function () { _mem.records.set(rec.id, JSON.parse(JSON.stringify(rec))); return rec; }
+        ).then(function () { return rec; });
+      },
+      getRecord: function (id) {
+        return run('records', 'readonly',
+          function (s) { return wrap(s.get(id)); },
+          function () { return _mem.records.get(id) || null; }
+        );
+      },
+      allRecords: function () {
+        return run('records', 'readonly',
+          function (s) { return wrap(s.getAll()); },
+          function () { return Array.from(_mem.records.values()); }
+        ).then(function (list) {
+          return sortRecords(list.filter(function (r) { return !r.deleted; }));
+        });
+      },
+      allRecordsRaw: function () {
+        return run('records', 'readonly',
+          function (s) { return wrap(s.getAll()); },
+          function () { return Array.from(_mem.records.values()); }
+        ).then(sortRecords);
+      },
+      deleteRecord: function (id) {
+        return this.imagesOfRecord(id).then(function (imgs) {
+          return Promise.all(imgs.map(function (im) { return DB.deleteImage(im.id); }));
+        }).then(function () {
+          return DB.getRecord(id);
+        }).then(function (rec) {
+          if (!rec) return null;
+          rec.deleted = true;
+          rec.syncDirty = 1;
+          rec.updatedAt = Date.now();
+          rec.text = '';
+          rec.imageIds = [];
+          rec.updates = [];
+          return run('records', 'readwrite',
+            function (s) { return wrap(s.put(rec)); },
+            function () { _mem.records.set(id, rec); return rec; }
+          );
+        });
+      },
+      putImage: function (img) {
+        return run('images', 'readwrite',
+          function (s) { return wrap(s.put(img)); },
+          function () { _mem.images.set(img.id, img); return img; }
+        ).then(function () { return img; });
+      },
+      getImage: function (id) {
+        return run('images', 'readonly',
+          function (s) { return wrap(s.get(id)); },
+          function () { return _mem.images.get(id) || null; }
+        );
+      },
+      imagesOfRecord: function (recordId) {
+        return run('images', 'readonly',
+          function (s) { return wrap(s.index('recordId').getAll(recordId)); },
+          function () { return Array.from(_mem.images.values()).filter(function (i) { return i.recordId === recordId; }); }
+        );
+      },
+      allImages: function () {
+        return run('images', 'readonly',
+          function (s) { return wrap(s.getAll()); },
+          function () { return Array.from(_mem.images.values()); }
+        );
+      },
+      deleteImage: function (id) {
+        return run('images', 'readwrite',
+          function (s) { return wrap(s.delete(id)); },
+          function () { _mem.images.delete(id); return true; }
+        );
+      },
+      clearAll: function () {
+        return Promise.all(['records', 'images', 'meta'].map(function (n) {
+          return run(n, 'readwrite',
+            function (s) { return wrap(s.clear()); },
+            function () { _mem[n].clear(); return true; }
+          );
+        }));
+      },
+      usage: function () {
+        if (navigator.storage && navigator.storage.estimate) {
+          return navigator.storage.estimate().catch(function () { return null; });
+        }
+        return Promise.resolve(null);
+      }
     };
+  })();
+
+  /* =========================================================
+     5. Google Drive 网盘静默长效连接 & 全媒体同步模块
+     ========================================================= */
+  var GDrive = (function () {
+    var DEFAULT_CLIENT_ID = '943036681044-rd1oe6i3gg8ed9o295gei8e5f4rkslud.apps.googleusercontent.com';
+    var FOLDER_NAME = '00_待办系统云端库';
+    var DB_FILE_NAME = 'records.json';
+    var MEDIA_FOLDER_NAME = 'media';
+    var INBOX_FOLDER_NAME = 'inbox';
+    var SCOPE = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+
+    var CID_KEY = 'cwl.googleClientId';
+    var TOKEN_KEY = 'cwl.gd.token';
+    var EXPIRES_KEY = 'cwl.gd.expiresAt';
+    var CONNECTED_KEY = 'cwl.gd.wasConnected';
+    var HINT_KEY = 'cwl.gd.userHint';
+    var USER_NAME_KEY = 'cwl.gd.userName';
+
+    var token = null;
+    var expiresAt = 0;
+    var userEmail = '';
+    var userName = '';
+    var rootFolderId = null;
+    var mediaFolderId = null;
+    var inboxFolderId = null;
+    var recordsFileId = null;
+    var syncing = false;
+    var lastSyncAt = 0;
+    var lastInboxCount = 0;
+    var lastError = '';
+    var refreshTimer = null;
+
+    function getClientId() {
+      try {
+        var v = (localStorage.getItem(CID_KEY) || '').trim();
+        return v || DEFAULT_CLIENT_ID;
+      } catch (e) {
+        return DEFAULT_CLIENT_ID;
+      }
+    }
+
+    function setClientId(v) {
+      try {
+        if (v && v.trim()) localStorage.setItem(CID_KEY, v.trim());
+        else localStorage.setItem(CID_KEY, DEFAULT_CLIENT_ID);
+      } catch (e) {}
+    }
+
+    function saveSession(accessToken, expiresInSec) {
+      token = accessToken;
+      expiresAt = Date.now() + (Number(expiresInSec || 3500) * 1000);
+      try {
+        localStorage.setItem(TOKEN_KEY, token);
+        localStorage.setItem(EXPIRES_KEY, String(expiresAt));
+        localStorage.setItem(CONNECTED_KEY, 'true');
+      } catch (e) {}
+      scheduleSilentRefresh();
+    }
+
+    function restoreSessionFromStorage() {
+      try {
+        var savedToken = localStorage.getItem(TOKEN_KEY);
+        var savedExp = Number(localStorage.getItem(EXPIRES_KEY) || '0');
+        userEmail = localStorage.getItem(HINT_KEY) || '';
+        userName = localStorage.getItem(USER_NAME_KEY) || userEmail || '';
+        if (savedToken && savedExp > Date.now() + 300000) {
+          token = savedToken;
+          expiresAt = savedExp;
+          return 'valid';
+        }
+        if (localStorage.getItem(CONNECTED_KEY) === 'true') {
+          return 'needs_refresh';
+        }
+      } catch (e) {}
+      return 'none';
+    }
+
+    function scheduleSilentRefresh() {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(function () {
+        try {
+          if (localStorage.getItem(CONNECTED_KEY) === 'true') {
+            silentRefresh().catch(function () {});
+          }
+        } catch (e) {}
+      }, 45 * 60 * 1000);
+    }
+
+    function status() {
+      var wasConn = false;
+      try { wasConn = localStorage.getItem(CONNECTED_KEY) === 'true'; } catch (e) {}
+      return {
+        connected: !!(token && expiresAt > Date.now()),
+        wasConnected: wasConn,
+        userName: userName,
+        userEmail: userEmail,
+        syncing: syncing,
+        lastSyncAt: lastSyncAt,
+        lastInboxCount: lastInboxCount,
+        error: lastError
+      };
+    }
+
+    function requestToken(promptMode) {
+      return new Promise(function (resolve, reject) {
+        var cid = getClientId();
+        if (!cid) { reject(new Error('缺少 Google Client ID')); return; }
+
+        var attempts = 0;
+        function tryInit() {
+          if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+            var client = window.google.accounts.oauth2.initTokenClient({
+              client_id: cid,
+              scope: SCOPE,
+              hint: userEmail || undefined,
+              callback: function (resp) {
+                if (resp.error) {
+                  lastError = resp.error_description || resp.error;
+                  reject(new Error('授权未完成：' + lastError));
+                  return;
+                }
+                saveSession(resp.access_token, resp.expires_in);
+                lastError = '';
+                resolve(resp.access_token);
+              },
+              error_callback: function (err) {
+                reject(new Error((err && err.message) || '弹窗被拦截或取消'));
+              }
+            });
+            client.requestAccessToken({ prompt: promptMode });
+          } else if (attempts < 25) {
+            attempts++;
+            setTimeout(tryInit, 200);
+          } else {
+            reject(new Error('Google 授权组件加载超时，请检查网络后刷新'));
+          }
+        }
+        tryInit();
+      });
+    }
+
+    function silentRefresh() {
+      return requestToken('').then(function () {
+        renderCloudUI();
+        return syncNow();
+      });
+    }
+
+    function connect() {
+      return requestToken('consent').then(function () {
+        return syncNow();
+      });
+    }
+
+    function disconnect() {
+      if (token && window.google && window.google.accounts && window.google.accounts.oauth2) {
+        try { window.google.accounts.oauth2.revoke(token, function () {}); } catch (e) {}
+      }
+      token = null; expiresAt = 0;
+      rootFolderId = null; mediaFolderId = null; inboxFolderId = null; recordsFileId = null;
+      lastError = '';
+      if (refreshTimer) clearTimeout(refreshTimer);
+      try {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(EXPIRES_KEY);
+        localStorage.removeItem(CONNECTED_KEY);
+      } catch (e) {}
+    }
+
+    function apiFetch(url, opts) {
+      if (!token) return Promise.reject(new Error('尚未连接 Google Drive'));
+      opts = opts || {};
+      opts.headers = Object.assign({}, opts.headers || {}, { 'Authorization': 'Bearer ' + token });
+      return fetch(url, opts).then(function (res) {
+        if (res.status === 401) {
+          token = null;
+          return silentRefresh().then(function () {
+            opts.headers['Authorization'] = 'Bearer ' + token;
+            return fetch(url, opts);
+          });
+        }
+        if (!res.ok) {
+          return res.text().then(function () {
+            throw new Error('Drive API 错误 (' + res.status + ')');
+          });
+        }
+        return res;
+      });
+    }
+
+    function fetchProfile() {
+      return apiFetch('https://www.googleapis.com/oauth2/v3/userinfo')
+        .then(function (r) { return r.json(); })
+        .then(function (info) {
+          userEmail = info.email || userEmail || '';
+          userName = info.name || info.email || 'Google 账号';
+          try {
+            if (userEmail) localStorage.setItem(HINT_KEY, userEmail);
+            if (userName) localStorage.setItem(USER_NAME_KEY, userName);
+          } catch (e) {}
+        })
+        .catch(function () { if (!userName) userName = 'Google 账号'; });
+    }
+
+    function ensureFolder(name, parentId) {
+      var q = "name = '" + name.replace(/'/g, "\\'") + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+      q += parentId ? " and '" + parentId + "' in parents" : " and 'root' in parents";
+      return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&orderBy=createdTime%20asc&fields=files(id,name,createdTime)')
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.files && d.files.length) return d.files[0].id;
+          var meta = { name: name, mimeType: 'application/vnd.google-apps.folder' };
+          if (parentId) meta.parents = [parentId];
+          return apiFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(meta)
+          }).then(function (r) { return r.json(); }).then(function (f) { return f.id; });
+        });
+    }
+
+    function uploadMultipart(fileId, fileName, parentId, mimeType, bodyContent) {
+      var boundary = '-------cwl_gd_' + Date.now();
+      var meta = { name: fileName, mimeType: mimeType };
+      if (!fileId && parentId) meta.parents = [parentId];
+      var url = fileId
+        ? 'https://www.googleapis.com/upload/drive/v3/files/' + fileId + '?uploadType=multipart&fields=id,name'
+        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name';
+      var blob = new Blob([
+        '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n',
+        '--' + boundary + '\r\nContent-Type: ' + mimeType + '\r\n\r\n',
+        bodyContent,
+        '\r\n--' + boundary + '--'
+      ], { type: 'multipart/related; boundary=' + boundary });
+      return apiFetch(url, { method: fileId ? 'PATCH' : 'POST', body: blob }).then(function (r) { return r.json(); });
+    }
+
+    function ensureRecordsFile(folderId) {
+      var q = "name = '" + DB_FILE_NAME + "' and '" + folderId + "' in parents and trashed = false";
+      return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&fields=files(id,name)')
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.files && d.files.length) return d.files[0].id;
+          var initData = { app: 'community-work-log', version: 2, updatedAt: new Date().toISOString(), records: [], mediaMeta: {} };
+          return uploadMultipart(null, DB_FILE_NAME, folderId, 'application/json', JSON.stringify(initData))
+            .then(function (f) { return f.id; });
+        });
+    }
+
+    function normalizeInboxRecord(raw) {
+      var now = Date.now();
+      var isTodo = raw.isTodo !== undefined ? !!raw.isTodo : true;
+      var done = raw.done !== undefined ? !!raw.done : !isTodo;
+      var places = Array.isArray(raw.places) ? raw.places.slice() : (raw.place ? [raw.place] : []);
+      return {
+        id: raw.id || uuid(),
+        date: raw.date || DT.todayISO(),
+        createdAt: raw.createdAt || now,
+        updatedAt: raw.updatedAt || now,
+        text: raw.text || '',
+        category: raw.category || '其他',
+        places: places,
+        placeCustom: raw.placeCustom || '',
+        isTodo: isTodo,
+        done: done,
+        doneAt: raw.doneAt || (done ? now : 0),
+        due: raw.due || null,
+        imageIds: Array.isArray(raw.imageIds) ? raw.imageIds.slice() : [],
+        updates: Array.isArray(raw.updates) ? raw.updates.slice() : [],
+        syncDirty: 0,
+        clientUpdatedAt: now
+      };
+    }
+
+    function processInbox(folderId, recordMap) {
+      var q = "'" + folderId + "' in parents and trashed = false";
+      return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&orderBy=createdTime%20asc&fields=files(id,name,mimeType)')
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          var files = (data && Array.isArray(data.files)) ? data.files : [];
+          if (!files.length) return { count: 0, newMediaIds: [] };
+          var count = 0;
+          var newMediaIds = [];
+          var chain = Promise.resolve();
+
+          files.forEach(function (file) {
+            if (file.mimeType === 'application/vnd.google-apps.folder') return;
+            chain = chain.then(function () {
+              return apiFetch('https://www.googleapis.com/drive/v3/files/' + file.id + '?alt=media')
+                .then(function (r) { return r.json(); })
+                .then(function (payload) {
+                  var items = Array.isArray(payload)
+                    ? payload
+                    : (payload && Array.isArray(payload.records) ? payload.records : [payload]);
+                  var handledAny = false;
+
+                  items.forEach(function (item) {
+                    if (!item || typeof item !== 'object') return;
+                    if (item.action === 'append_update' && item.targetRecordId && item.update) {
+                      var target = recordMap.get(item.targetRecordId);
+                      if (target && !target.deleted) {
+                        var now = Date.now();
+                        var upd = {
+                          id: item.update.id || uuid(),
+                          at: item.update.at || now,
+                          date: item.update.date || DT.todayISO(),
+                          text: item.update.text || '',
+                          imageIds: Array.isArray(item.update.imageIds) ? item.update.imageIds.slice() : []
+                        };
+                        target.updates = Array.isArray(target.updates) ? target.updates : [];
+                        var existsUpd = target.updates.some(function (u) { return u.id === upd.id; });
+                        if (!existsUpd) target.updates.push(upd);
+                        if (upd.imageIds.length) {
+                          upd.imageIds.forEach(function (mid) {
+                            if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
+                          });
+                        }
+                        target.updatedAt = Math.max(target.updatedAt || 0, now);
+                        target.clientUpdatedAt = now;
+                        handledAny = true;
+                      }
+                    } else if (item.text || (Array.isArray(item.imageIds) && item.imageIds.length)) {
+                      var rec = normalizeInboxRecord(item);
+                      var ex = recordMap.get(rec.id);
+                      if (ex && !ex.deleted) {
+                        if ((rec.updatedAt || 0) >= (ex.updatedAt || 0)) {
+                          recordMap.set(rec.id, Object.assign({}, ex, rec));
+                        }
+                      } else {
+                        recordMap.set(rec.id, rec);
+                      }
+                      (rec.imageIds || []).forEach(function (mid) {
+                        if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
+                      });
+                      handledAny = true;
+                    }
+                  });
+
+                  if (!handledAny) return null;
+                  count++;
+                  return apiFetch('https://www.googleapis.com/drive/v3/files/' + file.id, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ trashed: true })
+                  }).catch(function () {});
+                }).catch(function () {});
+            });
+          });
+
+          return chain.then(function () { return { count: count, newMediaIds: newMediaIds }; });
+        }).catch(function () { return { count: 0, newMediaIds: [] }; });
+    }
+
+    function indexExternalMedia(mFolderId, cloudMedia, neededIds) {
+      var missing = (neededIds || []).filter(function (id) {
+        return id && !(cloudMedia[id] && cloudMedia[id].driveFileId);
+      });
+      if (!missing.length) return Promise.resolve();
+      var q = "'" + mFolderId + "' in parents and trashed = false";
+      return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&pageSize=1000&fields=files(id,name,mimeType)')
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var files = (d && Array.isArray(d.files)) ? d.files : [];
+          files.forEach(function (f) {
+            if (!f.name) return;
+            var dot = f.name.lastIndexOf('.');
+            var base = dot > 0 ? f.name.slice(0, dot) : f.name;
+            if (missing.indexOf(base) !== -1 && !(cloudMedia[base] && cloudMedia[base].driveFileId)) {
+              var mime = f.mimeType || 'application/octet-stream';
+              cloudMedia[base] = {
+                driveFileId: f.id,
+                kind: detectMediaKind(mime),
+                mime: mime,
+                name: f.name
+              };
+            }
+          });
+        }).catch(function () {});
+    }
+
+    function syncNow() {
+      if (!token) return Promise.resolve(status());
+      if (syncing) return Promise.resolve(status());
+      syncing = true;
+      lastError = '';
+      lastInboxCount = 0;
+      renderCloudUI();
+
+      return fetchProfile()
+        .then(function () { return ensureFolder(FOLDER_NAME, null); })
+        .then(function (rid) {
+          rootFolderId = rid;
+          return Promise.all([
+            ensureFolder(MEDIA_FOLDER_NAME, rid),
+            ensureFolder(INBOX_FOLDER_NAME, rid),
+            ensureRecordsFile(rid)
+          ]);
+        })
+        .then(function (res) {
+          mediaFolderId = res[0];
+          inboxFolderId = res[1];
+          recordsFileId = res[2];
+          return apiFetch('https://www.googleapis.com/drive/v3/files/' + recordsFileId + '?alt=media').then(function (r) { return r.json(); });
+        })
+        .then(function (cloudData) {
+          var cloudRecs = (cloudData && Array.isArray(cloudData.records)) ? cloudData.records : [];
+          var cloudMedia = (cloudData && cloudData.mediaMeta) ? cloudData.mediaMeta : {};
+          return DB.allRecordsRaw().then(function (localRecs) {
+            var map = new Map();
+            cloudRecs.forEach(function (r) { map.set(r.id, r); });
+            localRecs.forEach(function (lr) {
+              var cr = map.get(lr.id);
+              if (!cr || (lr.updatedAt || 0) >= (cr.updatedAt || 0)) {
+                map.set(lr.id, lr);
+              }
+            });
+
+            /* 自动扫描 inbox 文件夹并合并新待办/进度追加 */
+            return processInbox(inboxFolderId, map).then(function (inboxRes) {
+              lastInboxCount = inboxRes.count || 0;
+              var merged = Array.from(map.values());
+
+              /* 收集所有记录和进展引用的附件 ID，自动补录 AI 直传至 media/ 的附件元数据 */
+              var referencedIds = inboxRes.newMediaIds.slice();
+              merged.forEach(function (r) {
+                if (r.deleted) return;
+                (r.imageIds || []).forEach(function (mid) {
+                  if (referencedIds.indexOf(mid) === -1) referencedIds.push(mid);
+                });
+                (r.updates || []).forEach(function (u) {
+                  (u.imageIds || []).forEach(function (mid) {
+                    if (referencedIds.indexOf(mid) === -1) referencedIds.push(mid);
+                  });
+                });
+              });
+
+              return indexExternalMedia(mediaFolderId, cloudMedia, referencedIds).then(function () {
+                return Promise.all(merged.map(function (r) {
+                  r.syncDirty = 0;
+                  return DB.putRecordRaw(r);
+                }));
+              }).then(function () {
+                return DB.allImages();
+              }).then(function (localImgs) {
+                /* 上传所有本地未上传的照片、视频、音频至 Google Drive */
+                var upChain = Promise.resolve();
+                localImgs.forEach(function (im) {
+                  if (!im || !im.blob) return;
+                  if (im.driveFileId || (cloudMedia[im.id] && cloudMedia[im.id].driveFileId)) {
+                    if (!im.driveFileId && cloudMedia[im.id]) {
+                      im.driveFileId = cloudMedia[im.id].driveFileId;
+                      DB.putImage(im);
+                    }
+                    return;
+                  }
+                  upChain = upChain.then(function () {
+                    var mime = im.mime || im.blob.type || 'application/octet-stream';
+                    var ext = (mime.split('/')[1] || 'bin').split(';')[0].replace('jpeg', 'jpg').replace('mpeg', 'mp3');
+                    return uploadMultipart(null, im.id + '.' + ext, mediaFolderId, mime, im.blob)
+                      .then(function (f) {
+                        im.driveFileId = f.id;
+                        cloudMedia[im.id] = {
+                          driveFileId: f.id,
+                          kind: im.kind || 'image',
+                          mime: mime,
+                          name: im.name || ''
+                        };
+                        return DB.putImage(im);
+                      }).catch(function () {});
+                  });
+                });
+
+                return upChain.then(function () {
+                  /* 下载云端新增的照片、视频、音频到本地 */
+                  var downChain = Promise.resolve();
+                  Object.keys(cloudMedia).forEach(function (mid) {
+                    var meta = cloudMedia[mid];
+                    if (!meta || !meta.driveFileId) return;
+                    downChain = downChain.then(function () {
+                      return DB.getImage(mid).then(function (ex) {
+                        if (ex && ex.blob) return null;
+                        return apiFetch('https://www.googleapis.com/drive/v3/files/' + meta.driveFileId + '?alt=media')
+                          .then(function (r) { return r.blob(); })
+                          .then(function (blob) {
+                            return DB.putImage({
+                              id: mid,
+                              recordId: '',
+                              blob: blob,
+                              kind: meta.kind || 'image',
+                              mime: meta.mime || blob.type,
+                              name: meta.name || '',
+                              driveFileId: meta.driveFileId,
+                              createdAt: Date.now()
+                            });
+                          }).catch(function () {});
+                      });
+                    });
+                  });
+                  return downChain;
+                }).then(function () {
+                  var activeRecords = merged.filter(function (r) { return !r.deleted; });
+                  var payload = {
+                    app: 'community-work-log',
+                    version: 2,
+                    updatedAt: new Date().toISOString(),
+                    categories: state.categories,
+                    records: activeRecords,
+                    mediaMeta: cloudMedia
+                  };
+                  return uploadMultipart(recordsFileId, DB_FILE_NAME, rootFolderId, 'application/json', JSON.stringify(payload, null, 2));
+                });
+              });
+            });
+          });
+        })
+        .then(function () {
+          lastSyncAt = Date.now();
+          return status();
+        })
+        .catch(function (e) {
+          lastError = e.message || '同步出错';
+          return status();
+        })
+        .finally(function () {
+          syncing = false;
+          renderCloudUI();
+        });
+    }
+
+    function autoInit() {
+      var mode = restoreSessionFromStorage();
+      renderCloudUI();
+      if (mode === 'valid') {
+        scheduleSilentRefresh();
+        syncNow().then(function (st) {
+          reloadLocalViews();
+          if (st && st.lastInboxCount > 0) toast('同步完成，已自动收件 ' + st.lastInboxCount + ' 项');
+        });
+      } else if (mode === 'needs_refresh') {
+        silentRefresh().then(function (st) {
+          reloadLocalViews();
+          if (st && st.lastInboxCount > 0) toast('同步完成，已自动收件 ' + st.lastInboxCount + ' 项');
+        }).catch(function () {
+          lastError = '登录状态已到期，请点“连接 Google 网盘”重新授权';
+          renderCloudUI();
+        });
+      }
+    }
+
+    return {
+      getClientId: getClientId,
+      setClientId: setClientId,
+      status: status,
+      connect: connect,
+      disconnect: disconnect,
+      syncNow: syncNow,
+      silentRefresh: silentRefresh,
+      autoInit: autoInit
+    };
+  })();
+
+  /* =========================================================
+     6. 主应用界面与交互逻辑
+     ========================================================= */
+  var DEFAULT_CATS = ['走访入户', '矛盾调解', '宣传动员', '台账材料', '会议培训', '应急处置', '楼道清理', '12345工单', '其他'];
+  var CAT_KEY = 'cwl.categories';
+  var DEFAULT_PLACES = ['六里2栋', '六里3栋', '六里4栋', '街道', '其他'];
+  var MAX_SIDE = 1600;
+  var QUALITY = 0.85;
+  var MAX_FILE_MB = 500;
+  var PHOTO_KEY = 'cwl.originalPhoto';
+
+  var el = {};
+  var urlCache = new Map();
+  var toastTimer = null;
+
+  var state = {
+    records: [],
+    categories: [],
+    places: DEFAULT_PLACES.slice(),
+    composeDate: DT.todayISO(),
+    composeCat: null,
+    composePlaces: [],
+    composeImages: [],
+    todoOn: false,
+    editingId: null,
+    period: 'day',
+    reportAnchor: DT.todayISO(),
+    search: '',
+    filterCat: '',
+    view: 'record',
+    reportData: null,
+    taskId: null,
+    taskImages: [],
+    taskDate: DT.todayISO(),
+    originalPhoto: false,
+    shareId: null
+  };
+
+  function toast(msg) {
+    var t = el.toast;
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2200);
   }
 
-  async function saveToCloud() {
-    appData.updatedAt = new Date().toISOString();
-    localStorage.setItem("cwl_records_cache", JSON.stringify(appData.records));
-    renderRecords();
-
-    if (!recordsFileId) return showToast("已保存本地（未连接云端）");
+  function loadCategories() {
     try {
-      setStatus("正在保存...", "syncing");
-      await uploadJsonFile(RECORDS_FILE_NAME, folderIds.root, appData, recordsFileId);
-      setStatus("云端已同步", "connected");
+      var raw = localStorage.getItem(CAT_KEY);
+      var arr = raw ? JSON.parse(raw) : null;
+      state.categories = (Array.isArray(arr) && arr.length) ? arr : DEFAULT_CATS.slice();
     } catch (e) {
-      setStatus("保存失败", "error");
-      showToast("云端保存失败: " + e.message);
+      state.categories = DEFAULT_CATS.slice();
     }
   }
 
-  // ================== 增删改查与媒体预览 ==================
-  async function addRecord() {
-    const text = document.getElementById("inpText").value.trim();
-    if (!text) return showToast("请输入事项内容");
+  function saveCategories() {
+    try { localStorage.setItem(CAT_KEY, JSON.stringify(state.categories)); } catch (e) {}
+  }
 
-    const category = document.getElementById("inpCategory").value;
-    const place = document.getElementById("inpPlace").value.trim() || "社区";
-    const date = document.getElementById("inpDate").value || new Date().toISOString().slice(0, 10);
-    const due = document.getElementById("inpDue").value || null;
-    const isTodo = document.getElementById("inpIsTodo").checked;
-    const filesInput = document.getElementById("inpFiles");
+  function loadOriginalPhoto() {
+    try { state.originalPhoto = localStorage.getItem(PHOTO_KEY) === '1'; } catch (e) { state.originalPhoto = false; }
+  }
 
-    const imageIds = [];
-    if (filesInput.files.length > 0) {
-      if (!folderIds.media) return showToast("上传附件前请先连接 Google Drive");
-      setStatus("正在上传附件...", "syncing");
-      for (const file of filesInput.files) {
-        const uuid = generateUUID();
-        const ext = (file.name.split(".").pop() || "bin").toLowerCase();
-        await uploadBinaryFile(file, `${uuid}.${ext}`, folderIds.media);
-        imageIds.push(uuid);
-      }
-    }
+  function compressImage(file) {
+    if (state.originalPhoto) return Promise.resolve(file);
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          var scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale));
+          var ch = Math.max(1, Math.round(h * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          canvas.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            resolve(blob || file);
+          }, 'image/jpeg', QUALITY);
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
+      img.src = url;
+    });
+  }
 
-    const rec = normalizeRecord({
-      date,
-      text,
-      category,
-      places: [place],
-      isTodo,
-      done: !isTodo,
-      due,
-      imageIds
+  function detectMediaKind(mime, explicitKind) {
+    if (explicitKind) return explicitKind;
+    if (/^video\//.test(mime || '')) return 'video';
+    if (/^audio\//.test(mime || '')) return 'audio';
+    return 'image';
+  }
+
+  function getMedia(id) {
+    if (urlCache.has(id)) return Promise.resolve(urlCache.get(id));
+    return DB.getImage(id).then(function (im) {
+      if (!im || !im.blob) return null;
+      var kind = detectMediaKind(im.mime || im.blob.type, im.kind);
+      var m = { url: URL.createObjectURL(im.blob), kind: kind, name: im.name || '现场录音' };
+      urlCache.set(id, m);
+      return m;
+    }).catch(function () { return null; });
+  }
+
+  function hydrateMedia(root) {
+    var nodes = root.querySelectorAll('[data-img]');
+    Array.prototype.forEach.call(nodes, function (node) {
+      var id = node.getAttribute('data-img');
+      getMedia(id).then(function (m) {
+        if (!m) return;
+        if (m.kind === 'video') {
+          var v = document.createElement('video');
+          v.src = m.url + '#t=0.1';
+          v.muted = true; v.playsInline = true; v.preload = 'metadata';
+          node.appendChild(v);
+          var badge = document.createElement('i');
+          badge.className = 'thumb-play';
+          node.appendChild(badge);
+          node.classList.add('is-video');
+        } else if (m.kind === 'audio') {
+          node.classList.add('is-audio');
+          node.innerHTML = '<span>🎵 ' + esc(m.name || '现场录音') + '</span>';
+        } else {
+          var img = document.createElement('img');
+          img.src = m.url; img.alt = '照片'; img.loading = 'lazy';
+          node.appendChild(img);
+        }
+      });
     });
 
-    appData.records.unshift(rec);
-    document.getElementById("inpText").value = "";
-    document.getElementById("inpDue").value = "";
-    filesInput.value = "";
-
-    await saveToCloud();
-    showToast("✅ 已添加并同步");
-  }
-
-  async function toggleDone(id) {
-    const rec = appData.records.find(r => r.id === id);
-    if (!rec) return;
-    rec.done = !rec.done;
-    rec.updatedAt = Date.now();
-    rec.clientUpdatedAt = Date.now();
-    await saveToCloud();
-  }
-
-  async function deleteRecord(id) {
-    if (!confirm("确定删除这条记录吗？")) return;
-    appData.records = appData.records.filter(r => r.id !== id);
-    await saveToCloud();
-    showToast("已删除");
-  }
-
-  function openUpdateModal(id) {
-    document.getElementById("updRecordId").value = id;
-    document.getElementById("updText").value = "";
-    document.getElementById("updFiles").value = "";
-    document.getElementById("updDate").value = new Date().toISOString().slice(0, 10);
-    document.getElementById("updateDialog").showModal();
-  }
-
-  async function submitUpdate() {
-    const id = document.getElementById("updRecordId").value;
-    const text = document.getElementById("updText").value.trim();
-    const date = document.getElementById("updDate").value;
-    const filesInput = document.getElementById("updFiles");
-
-    if (!text && filesInput.files.length === 0) return showToast("请填写进度说明或选择附件");
-
-    const rec = appData.records.find(r => r.id === id);
-    if (!rec) return;
-
-    const imageIds = [];
-    if (filesInput.files.length > 0) {
-      if (!folderIds.media) return showToast("上传附件前请先连接 Google Drive");
-      setStatus("正在上传附件...", "syncing");
-      for (const file of filesInput.files) {
-        const uuid = generateUUID();
-        const ext = (file.name.split(".").pop() || "bin").toLowerCase();
-        await uploadBinaryFile(file, `${uuid}.${ext}`, folderIds.media);
-        imageIds.push(uuid);
-      }
-    }
-
-    rec.updates = rec.updates || [];
-    rec.updates.push({
-      id: generateUUID(),
-      at: Date.now(),
-      date,
-      text: text || "补充附件",
-      imageIds
+    var audioNodes = root.querySelectorAll('[data-audio]');
+    Array.prototype.forEach.call(audioNodes, function (node) {
+      var id = node.getAttribute('data-audio');
+      getMedia(id).then(function (m) {
+        if (!m || m.kind !== 'audio') { node.remove(); return; }
+        node.innerHTML = '<span class="audio-name" title="' + esc(m.name) + '">🎵 ' + esc(m.name) + '</span>' +
+          '<audio controls preload="metadata" src="' + m.url + '"></audio>';
+      });
     });
-    rec.imageIds = Array.from(new Set([...(rec.imageIds || []), ...imageIds]));
-    rec.updatedAt = Date.now();
-    rec.clientUpdatedAt = Date.now();
-
-    document.getElementById("updateDialog").close();
-    await saveToCloud();
-    showToast("✅ 进度已追加");
   }
 
-  async function previewMedia(uuid) {
-    if (!folderIds.media) return showToast("请先连接 Google Drive 查看云端附件");
-    showToast("正在加载附件...");
-    try {
-      const q = encodeURIComponent(`'${folderIds.media}' in parents and name contains '${uuid}' and trashed=false`);
-      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType)`);
-      const data = await res.json();
-      if (!data.files || data.files.length === 0) return showToast("未在云端 media 目录找到该附件");
-
-      const file = data.files[0];
-      const blobRes = await driveFetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`);
-      const blob = await blobRes.blob();
-      const objUrl = URL.createObjectURL(blob);
-
-      const container = document.getElementById("mediaContainer");
-      document.getElementById("mediaTitle").textContent = file.name;
-      container.innerHTML = "";
-
-      if (file.mimeType.startsWith("image/")) {
-        const img = document.createElement("img");
-        img.src = objUrl;
-        img.className = "modal-preview";
-        container.appendChild(img);
-      } else if (file.mimeType.startsWith("audio/")) {
-        const audio = document.createElement("audio");
-        audio.src = objUrl;
-        audio.controls = true;
-        audio.style.width = "100%";
-        container.appendChild(audio);
-      } else if (file.mimeType.startsWith("video/")) {
-        const video = document.createElement("video");
-        video.src = objUrl;
-        video.controls = true;
-        video.className = "modal-preview";
-        container.appendChild(video);
+  function openLightbox(id) {
+    getMedia(id).then(function (m) {
+      if (!m) return;
+      el.lightboxMedia.innerHTML = '';
+      if (m.kind === 'video') {
+        var v = document.createElement('video');
+        v.src = m.url; v.controls = true; v.autoplay = true; v.playsInline = true;
+        el.lightboxMedia.appendChild(v);
+      } else if (m.kind === 'audio') {
+        var a = document.createElement('audio');
+        a.src = m.url; a.controls = true; a.autoplay = true;
+        el.lightboxMedia.appendChild(a);
       } else {
-        const a = document.createElement("a");
-        a.href = objUrl;
-        a.download = file.name;
-        a.textContent = "点击下载文件: " + file.name;
-        container.appendChild(a);
+        var img = document.createElement('img');
+        img.src = m.url; img.alt = '查看照片';
+        el.lightboxMedia.appendChild(img);
       }
-
-      document.getElementById("mediaDialog").showModal();
-    } catch (e) {
-      showToast("加载附件失败: " + e.message);
-    }
-  }
-
-  function closeMediaDialog() {
-    document.getElementById("mediaContainer").innerHTML = "";
-    document.getElementById("mediaDialog").close();
-  }
-
-  // ================== 界面渲染 ==================
-  function setFilter(filter, btn) {
-    currentFilter = filter;
-    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-    btn.classList.add("active");
-    renderRecords();
-  }
-
-  function renderRecords() {
-    const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
-    const cat = document.getElementById("catFilter").value;
-    const today = new Date().toISOString().slice(0, 10);
-
-    const todos = appData.records.filter(r => r.isTodo && !r.done);
-    const dones = appData.records.filter(r => !r.isTodo || r.done);
-    document.getElementById("cntTodo").textContent = todos.length;
-    document.getElementById("cntDone").textContent = dones.length;
-    document.getElementById("cntAll").textContent = appData.records.length;
-
-    const list = appData.records.filter(r => {
-      if (currentFilter === "todo" && (!r.isTodo || r.done)) return false;
-      if (currentFilter === "done" && (r.isTodo && !r.done)) return false;
-      if (cat && r.category !== cat) return false;
-      if (keyword) {
-        const hay = [
-          r.text,
-          r.category,
-          (r.places || []).join(" "),
-          r.placeCustom,
-          ...(r.updates || []).map(u => u.text)
-        ].join(" ").toLowerCase();
-        if (!hay.includes(keyword)) return false;
-      }
-      return true;
+      el.lightbox.hidden = false;
     });
+  }
 
-    const container = document.getElementById("recordList");
-    if (list.length === 0) {
-      container.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:30px 0;">暂无匹配记录</div>`;
+  function closeLightbox() {
+    var media = el.lightboxMedia.querySelector('video, audio');
+    if (media) media.pause();
+    el.lightbox.hidden = true;
+    el.lightboxMedia.innerHTML = '';
+  }
+
+  function blobToDataURL(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(fr.error); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function dataURLtoBlob(dataUrl) {
+    var parts = dataUrl.split(',');
+    var mime = parts[0].match(/:(.*?);/)[1];
+    var bin = atob(parts[1]);
+    var len = bin.length;
+    var buf = new Uint8Array(len);
+    for (var i = 0; i < len; i++) buf[i] = bin.charCodeAt(i);
+    return new Blob([buf], { type: mime });
+  }
+
+  /* ---------------- 录入 ---------------- */
+  function renderComposeCats() {
+    el.composeCats.innerHTML = state.categories.map(function (c) {
+      return '<button class="cat-chip' + (state.composeCat === c ? ' is-on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+    }).join('');
+  }
+
+  function renderComposeLocs() {
+    el.composeLocs.innerHTML = state.places.map(function (p) {
+      return '<button class="cat-chip' + (state.composePlaces.indexOf(p) !== -1 ? ' is-on' : '') +
+        '" data-place="' + esc(p) + '">' + esc(p) + '</button>';
+    }).join('');
+  }
+
+  function updatePlaceUI() {
+    var needOther = state.composePlaces.indexOf(OTHER_PLACE) !== -1;
+    el.placeOtherRow.hidden = !needOther;
+    if (!needOther) el.placeOtherInput.value = '';
+  }
+
+  function togglePlace(p) {
+    var i = state.composePlaces.indexOf(p);
+    if (i === -1) state.composePlaces.push(p);
+    else state.composePlaces.splice(i, 1);
+    Array.prototype.forEach.call(el.composeLocs.children, function (b) {
+      b.classList.toggle('is-on', state.composePlaces.indexOf(b.getAttribute('data-place')) !== -1);
+    });
+    updatePlaceUI();
+    if (state.composePlaces.indexOf(OTHER_PLACE) !== -1) el.placeOtherInput.focus();
+    el.placeBlock.classList.remove('is-warn');
+  }
+
+  function autoGuessPlaces() {
+    if (state.composePlaces.length) return;
+    var hit = Parser.guessPlaces(el.composeText.value).filter(function (p) { return state.places.indexOf(p) !== -1; });
+    if (!hit.length) return;
+    state.composePlaces = hit;
+    renderComposeLocs();
+    updatePlaceUI();
+  }
+
+  function composeThumbHtml(im, delAttr) {
+    if (im.kind === 'audio') {
+      return '<div class="thumb is-audio">' +
+        '<span>🎵 ' + esc(im.name || '现场录音') + '</span>' +
+        '<button class="thumb-del" ' + delAttr + '="' + im.id + '" aria-label="移除">×</button></div>';
+    }
+    var media = im.kind === 'video'
+      ? '<video src="' + im.url + '#t=0.1" muted playsinline preload="metadata"></video><i class="thumb-play"></i>'
+      : '<img src="' + im.url + '" alt="待上传">';
+    return '<div class="thumb' + (im.kind === 'video' ? ' is-video' : '') + '">' + media +
+      '<button class="thumb-del" ' + delAttr + '="' + im.id + '" aria-label="移除">×</button></div>';
+  }
+
+  function renderComposeImages() {
+    el.composeImages.innerHTML = state.composeImages.map(function (im) { return composeThumbHtml(im, 'data-del'); }).join('');
+  }
+
+  function renderTaskImages() {
+    el.taskAddImages.innerHTML = state.taskImages.map(function (im) { return composeThumbHtml(im, 'data-tdel'); }).join('');
+  }
+
+  function updateComposeDate() {
+    var rel = DT.relativeLabel(state.composeDate);
+    el.composeDateLabel.textContent = rel ? rel + ' · ' + DT.cnDate(state.composeDate) : DT.cnDateFull(state.composeDate);
+  }
+
+  function updateTodoUI() {
+    el.btnTodoToggle.classList.toggle('is-on', state.todoOn);
+    el.dueRow.hidden = !state.todoOn;
+  }
+
+  function autoGrow() {
+    var t = el.composeText;
+    t.style.height = 'auto';
+    t.style.height = Math.min(t.scrollHeight, 420) + 'px';
+  }
+
+  function resetCompose() {
+    state.editingId = null;
+    state.composeImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
+    state.composeImages = [];
+    state.composeCat = null;
+    state.composePlaces = [];
+    state.todoOn = false;
+    state.composeDate = DT.todayISO();
+    el.composeText.value = '';
+    el.dueInput.value = '';
+    el.placeOtherInput.value = '';
+    el.btnSave.textContent = '保存';
+    renderComposeCats();
+    renderComposeLocs();
+    updatePlaceUI();
+    renderComposeImages();
+    updateComposeDate();
+    updateTodoUI();
+    autoGrow();
+  }
+
+  function handleFiles(files, mode) {
+    var isTask = mode === 'task';
+    var target = isTask ? 'taskImages' : 'composeImages';
+    var render = isTask ? renderTaskImages : renderComposeImages;
+
+    var list = Array.prototype.slice.call(files).filter(function (f) { return /^(image|video|audio)\//.test(f.type); });
+    if (!list.length) { toast('仅支持照片、视频或音频文件'); return; }
+
+    var skipped = 0;
+    list = list.filter(function (f) {
+      if (f.size <= MAX_FILE_MB * 1048576) return true;
+      skipped++; return false;
+    });
+    if (!list.length) { toast('文件超过 ' + MAX_FILE_MB + 'MB，已跳过'); return; }
+
+    var done = 0, okCount = 0;
+    list.forEach(function (f) {
+      var kind = detectMediaKind(f.type);
+      var task = (kind === 'image') ? compressImage(f) : Promise.resolve(f);
+      task.then(function (blob) {
+        state[target].push({
+          id: uuid(), blob: blob, kind: kind,
+          name: f.name || (kind === 'audio' ? '现场录音' : ''),
+          mime: blob.type || f.type, url: URL.createObjectURL(blob)
+        });
+        okCount++;
+      }).catch(function () {}).then(function () {
+        done++;
+        if (done === list.length) {
+          render();
+          toast('已添加 ' + okCount + ' 个文件' + (skipped ? '，跳过 ' + skipped + ' 个超大文件' : ''));
+        }
+      });
+    });
+  }
+
+  function saveCompose() {
+    var text = el.composeText.value.trim();
+    if (!text && state.composeImages.length === 0) { toast('写点什么，或添加附件'); return; }
+    if (!state.composePlaces.length) {
+      el.placeBlock.classList.add('is-warn');
+      toast('请先选择地点（可多选）');
+      return;
+    }
+    var custom = el.placeOtherInput.value.trim();
+    if (state.composePlaces.indexOf(OTHER_PLACE) !== -1 && !custom) {
+      el.placeBlock.classList.add('is-warn');
+      toast('选了「其他」，请写明具体地点');
+      el.placeOtherInput.focus();
       return;
     }
 
-    container.innerHTML = list.map(r => {
-      const isOverdue = r.isTodo && !r.done && r.due && r.due < today;
-      const placeStr = [...(r.places || []), r.placeCustom].filter(Boolean).join(" · ");
-      const allMedia = Array.from(new Set([
-        ...(r.imageIds || []),
-        ...(r.updates || []).flatMap(u => u.imageIds || [])
-      ]));
+    if (!state.composeCat && state.categories.length) {
+      state.composeCat = Parser.guessCategory(text, state.categories) || state.categories[state.categories.length - 1];
+    }
 
-      const updatesHtml = (r.updates && r.updates.length > 0)
-        ? `<div class="updates-box">${r.updates.map(u => `
-            <div class="update-item">
-              <span class="update-date">[${escapeHtml(u.date || "")}]</span>
-              <span>${escapeHtml(u.text || "")}</span>
-            </div>`).join("")}</div>`
-        : "";
+    var due = state.todoOn ? (el.dueInput.value || Parser.detectDue(text, state.composeDate) || null) : null;
+    el.btnSave.disabled = true;
 
-      const mediaHtml = allMedia.length > 0
-        ? `<div class="media-grid">${allMedia.map((uuid, idx) => `
-            <span class="media-chip" onclick="previewMedia('${escapeHtml(uuid)}')">📎 附件 ${idx + 1}</span>`).join("")}</div>`
-        : "";
+    if (state.editingId) {
+      var rec = recById(state.editingId);
+      if (!rec) { resetCompose(); el.btnSave.disabled = false; return; }
+      rec.text = text;
+      rec.category = state.composeCat;
+      rec.places = state.composePlaces.slice();
+      rec.placeCustom = custom || '';
+      var wasTodo = !!rec.isTodo;
+      rec.isTodo = state.todoOn;
+      if (!state.todoOn) { rec.done = true; rec.doneAt = rec.doneAt || Date.now(); }
+      else if (!wasTodo) { rec.done = false; rec.doneAt = 0; }
+      rec.due = due;
+      rec.date = state.composeDate;
+      rec.updatedAt = Date.now();
 
-      return `
-        <div class="record-card ${r.done ? "done" : ""} ${isOverdue ? "overdue" : ""}">
-          <div class="record-header">
-            <div class="badges">
-              <span class="badge cat">${escapeHtml(r.category || "其他")}</span>
-              ${placeStr ? `<span class="badge">📍 ${escapeHtml(placeStr)}</span>` : ""}
-              <span class="badge">📅 ${escapeHtml(r.date || "")}</span>
-              ${r.due ? `<span class="badge due ${isOverdue ? "overdue" : ""}">⏰ 截止 ${escapeHtml(r.due)}${isOverdue ? " (已逾期)" : ""}</span>` : ""}
-              ${r.done ? `<span class="badge done-tag">已办结</span>` : ""}
-            </div>
-          </div>
-          <div class="record-text">${escapeHtml(r.text)}</div>
-          ${updatesHtml}
-          ${mediaHtml}
-          <div class="card-actions">
-            <button onclick="toggleDone('${r.id}')">${r.done ? "↩️ 标为未完成" : "✅ 标记完成"}</button>
-            <button onclick="openUpdateModal('${r.id}')">➕ 追加进度</button>
-            <button class="danger" onclick="deleteRecord('${r.id}')">🗑️ 删除</button>
-          </div>
-        </div>
-      `;
-    }).join("");
-  }
+      Promise.all(state.composeImages.map(function (im) {
+        return DB.putImage({
+          id: im.id, recordId: rec.id, blob: im.blob,
+          kind: im.kind || 'image', name: im.name || '', mime: im.mime || '', createdAt: Date.now()
+        });
+      })).then(function () {
+        state.composeImages.forEach(function (im) { if (rec.imageIds.indexOf(im.id) === -1) rec.imageIds.push(im.id); });
+        return DB.putRecord(rec);
+      }).then(function () {
+        toast('已更新');
+        el.btnSave.disabled = false;
+        urlCache.clear();
+        resetCompose();
+        return refreshAll();
+      });
+      return;
+    }
 
-  function generateUUID() {
-    if (crypto && crypto.randomUUID) return crypto.randomUUID();
-    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
-      const r = Math.random() * 16 | 0;
-      return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+    var now = Date.now();
+    var newRec = {
+      id: uuid(),
+      date: state.composeDate,
+      createdAt: now,
+      updatedAt: now,
+      text: text,
+      category: state.composeCat,
+      places: state.composePlaces.slice(),
+      placeCustom: custom || '',
+      isTodo: state.todoOn,
+      done: !state.todoOn,
+      doneAt: state.todoOn ? 0 : now,
+      due: due,
+      imageIds: [],
+      updates: []
+    };
+
+    Promise.all(state.composeImages.map(function (im) {
+      newRec.imageIds.push(im.id);
+      return DB.putImage({
+        id: im.id, recordId: newRec.id, blob: im.blob,
+        kind: im.kind || 'image', name: im.name || '', mime: im.mime || '', createdAt: now
+      });
+    })).then(function () {
+      return DB.putRecord(newRec);
+    }).then(function () {
+      var wasTodo = state.todoOn;
+      el.btnSave.disabled = false;
+      resetCompose();
+      return refreshAll().then(function () {
+        toast(wasTodo ? '已记录，并加入待办' : '已记录');
+      });
     });
   }
 
-  function escapeHtml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  /* ---------------- 列表、待办、详情 ---------------- */
+  function recById(id) {
+    return state.records.filter(function (r) { return r.id === id; })[0] || null;
   }
+
+  function filteredRecords() {
+    var q = state.search.trim().toLowerCase();
+    return state.records.filter(function (r) {
+      if (state.filterCat && r.category !== state.filterCat) return false;
+      if (!q) return true;
+      if ((r.text || '').toLowerCase().indexOf(q) !== -1) return true;
+      if ((r.category || '').toLowerCase().indexOf(q) !== -1) return true;
+      if (Parser.placeText(r, ' ').toLowerCase().indexOf(q) !== -1) return true;
+      var ups = r.updates || [];
+      for (var i = 0; i < ups.length; i++) {
+        if (((ups[i].text) || '').toLowerCase().indexOf(q) !== -1) return true;
+      }
+      return false;
+    });
+  }
+
+  function renderAttachmentsHtml(ids) {
+    if (!ids || !ids.length) return '';
+    var visualThumbs = ids.map(function (id) {
+      return '<div class="thumb" data-img="' + id + '"></div>';
+    }).join('');
+    var audioPlayers = ids.map(function (id) {
+      return '<div class="audio-pill" data-audio="' + id + '"></div>';
+    }).join('');
+    return '<div class="rec-imgs">' + visualThumbs + '</div><div class="rec-audios">' + audioPlayers + '</div>';
+  }
+
+  function renderRecords() {
+    var list = filteredRecords();
+    if (!list.length) {
+      el.recordList.innerHTML = '<div class="empty">' +
+        (state.records.length ? '没有匹配的记录' : '还没有记录。<br>上面写一句，就算开始了。') + '</div>';
+      return;
+    }
+
+    var groups = {};
+    list.forEach(function (r) { (groups[r.date] = groups[r.date] || []).push(r); });
+    var dates = Object.keys(groups).sort().reverse();
+
+    el.recordList.innerHTML = dates.map(function (d) {
+      var items = groups[d];
+      var rel = DT.relativeLabel(d);
+      var head = '<div class="day-head"><b>' + esc(rel || DT.cnDate(d)) + '</b><span>' + esc(DT.weekday(d)) + '</span><span class="count">' + items.length + ' 条</span></div>';
+
+      var cards = items.map(function (r) {
+        var flags = '';
+        if (r.isTodo) {
+          flags = r.done
+            ? '<span class="rec-flag done">已办结</span>'
+            : '<span class="rec-flag todo">待办' + (r.due ? ' · ' + DT.cnDate(r.due) : '') + '</span>';
+        }
+        var updCount = (r.updates && r.updates.length) || 0;
+        var longText = !!r.text && (r.text.length > 140 || (r.text.split('\n').length - 1) >= 5);
+        var labels = Parser.placeLabels(r);
+        var placeHtml = labels.length
+          ? '<div class="rec-places">' + labels.map(function (p) { return '<span class="rec-place">' + esc(p) + '</span>'; }).join('') + '</div>'
+          : '<div class="rec-places"><span class="rec-place none">未填地点</span></div>';
+
+        return '<div class="rec" data-id="' + r.id + '">' +
+          '<div class="rec-top">' +
+          '<span class="rec-time">' + hhmm(r.createdAt) + '</span>' +
+          '<span class="rec-cat">' + esc(r.category || '未分类') + '</span>' +
+          (updCount ? '<span class="rec-upd" data-act="upd">补充 ' + updCount + ' 次</span>' : '') +
+          flags +
+          '<button class="rec-more" data-act="more" aria-label="更多">···</button>' +
+          '</div>' +
+          (r.text ? '<div class="rec-text' + (longText ? ' is-clamped' : '') + '">' + esc(r.text) + '</div>' : '') +
+          (longText ? '<button class="rec-expand" data-act="expand">展开全文</button>' : '') +
+          placeHtml +
+          renderAttachmentsHtml(r.imageIds) +
+          '<div class="rec-actions">' +
+          '<button data-act="edit">编辑</button>' +
+          '<button data-act="add">补充进展</button>' +
+          '<button data-act="toggle">' + (r.isTodo ? (r.done ? '恢复未完成' : '标记办结') : '转为待办') + '</button>' +
+          '<button data-act="del" class="del">删除</button>' +
+          '</div></div>';
+      }).join('');
+
+      return '<div class="day-group">' + head + cards + '</div>';
+    }).join('');
+
+    hydrateMedia(el.recordList);
+  }
+
+  function renderTodo() {
+    var todos = state.records.filter(function (r) { return r.isTodo && !r.done; });
+    var doneList = state.records.filter(function (r) { return r.isTodo && r.done; })
+      .sort(function (a, b) { return b.updatedAt - a.updatedAt; }).slice(0, 8);
+
+    var today = DT.todayISO();
+    var overdue = [], dueToday = [], future = [], noDue = [];
+    todos.forEach(function (r) {
+      if (!r.due) { noDue.push(r); return; }
+      if (r.due < today) overdue.push(r);
+      else if (r.due === today) dueToday.push(r);
+      else future.push(r);
+    });
+
+    function sortByDue(a, b) { return (a.due || '') < (b.due || '') ? -1 : 1; }
+    overdue.sort(sortByDue); future.sort(sortByDue);
+    noDue.sort(function (a, b) { return a.createdAt - b.createdAt; });
+
+    if (todos.length > 0) {
+      el.todoBadge.textContent = todos.length > 99 ? '99+' : todos.length;
+      el.todoBadge.hidden = false;
+    } else {
+      el.todoBadge.hidden = true;
+    }
+
+    function item(r) {
+      var meta = [esc(r.category || '未分类')];
+      var pt = Parser.placeText(r);
+      meta.push(pt ? esc(pt) : '<span class="late">未填地点</span>');
+      var updN = (r.updates && r.updates.length) || 0;
+      if (updN) meta.push('已推进 ' + updN + ' 次');
+      if (r.due) {
+        var late = DT.daysBetween(r.due, today);
+        if (late > 0) meta.push('<span class="late">逾期 ' + late + ' 天</span>');
+        else if (late === 0) meta.push('今天到期');
+        else meta.push(DT.cnDate(r.due) + ' 到期');
+      } else {
+        meta.push('未设截止日');
+      }
+      return '<div class="todo-item" data-id="' + r.id + '">' +
+        '<button class="tick" data-act="tick" aria-label="完成"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"></path></svg></button>' +
+        '<div class="todo-main"><div class="todo-text">' + esc(r.text || '（仅附件）') + '</div><div class="todo-meta">' + meta.join('<span>·</span>') + '</div></div></div>';
+    }
+
+    var html = '';
+    if (!todos.length) {
+      html = '<div class="empty">没有未完成的待办。<br>记录时点一下「待办」，就会出现在这里。</div>';
+    } else {
+      if (overdue.length) html += '<div class="todo-group-title overdue">已逾期<span class="n">' + overdue.length + '</span></div>' + overdue.map(item).join('');
+      if (dueToday.length) html += '<div class="todo-group-title">今天到期<span class="n">' + dueToday.length + '</span></div>' + dueToday.map(item).join('');
+      if (future.length) html += '<div class="todo-group-title">以后<span class="n">' + future.length + '</span></div>' + future.map(item).join('');
+      if (noDue.length) html += '<div class="todo-group-title">未设截止日<span class="n">' + noDue.length + '</span></div>' + noDue.map(item).join('');
+    }
+
+    if (doneList.length) {
+      html += '<div class="todo-group-title" style="margin-top:24px">最近办结</div>' + doneList.map(function (r) {
+        return '<div class="todo-item done" data-id="' + r.id + '"><button class="tick" data-act="tick" aria-label="撤销"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"></path></svg></button><div class="todo-main"><div class="todo-text">' + esc(r.text || '（仅附件）') + '</div></div></div>';
+      }).join('');
+    }
+    el.todoBody.innerHTML = html;
+  }
+
+  function renderReport() {
+    var data = Report.build(state.period, state.reportAnchor, state.records, state.categories);
+    state.reportData = data;
+    el.reportRange.textContent = data.sub;
+    el.reportPaper.innerHTML = data.html;
+  }
+
+  function startEdit(id) {
+    var rec = recById(id);
+    if (!rec) return;
+    state.editingId = id;
+    el.composeText.value = rec.text || '';
+    state.composeDate = rec.date;
+    state.composeCat = rec.category || null;
+    state.composePlaces = Array.isArray(rec.places) ? rec.places.slice() : [];
+    state.todoOn = !!rec.isTodo;
+    el.dueInput.value = rec.due || '';
+    el.placeOtherInput.value = rec.placeCustom || '';
+    el.btnSave.textContent = '更新';
+    renderComposeCats();
+    renderComposeLocs();
+    updatePlaceUI();
+    updateComposeDate();
+    updateTodoUI();
+    autoGrow();
+    switchView('record');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    toast('编辑中，附件与进展记录保持不变');
+  }
+
+  function openTask(id) {
+    var rec = recById(id);
+    if (!rec) return;
+    state.taskId = id;
+    state.taskImages = [];
+    state.taskDate = DT.todayISO();
+    el.taskAddText.value = '';
+    el.taskAddCount.textContent = '';
+    updateTaskDate();
+    renderTaskHead(rec);
+    renderTaskTimeline(rec);
+    el.taskMask.hidden = false;
+    el.taskSheet.hidden = false;
+  }
+
+  function closeTask() {
+    el.taskMask.hidden = true;
+    el.taskSheet.hidden = true;
+    state.taskId = null;
+    state.taskImages = [];
+    renderTaskImages();
+  }
+
+  function renderTaskHead(rec) {
+    var ps = Parser.placeLabels(rec);
+    var meta = ['<span class="rec-cat">' + esc(rec.category || '未分类') + '</span>'];
+    ps.forEach(function (p) { meta.push('<span class="rec-place">' + esc(p) + '</span>'); });
+    if (rec.isTodo) {
+      meta.push('<span class="rec-flag' + (rec.done ? ' done' : ' todo') + '">' + (rec.done ? '已办结' : '待办 · 未完成') + '</span>');
+    } else {
+      meta.push('<span class="rec-flag done">' + DT.cnDate(rec.date || DT.todayISO()) + ' 已办结</span>');
+    }
+    el.taskHead.innerHTML =
+      '<div class="task-head-text">' + esc(rec.text || '（仅附件）') + '</div>' +
+      '<div class="task-head-meta">' + meta.join('') + '</div>' +
+      '<div class="task-head-ops">' +
+      '<button class="chip-btn" data-tact="toggle">' + (rec.isTodo ? (rec.done ? '恢复未完成' : '标记办结') : '转为待办') + '</button>' +
+      '<button class="chip-btn" data-tact="share">另存分享网页</button>' +
+      '<button class="chip-btn" data-tact="edit">编辑任务</button>' +
+      '</div>';
+  }
+
+  function renderTaskTimeline(rec) {
+    var items = [{ id: null, at: rec.createdAt, text: rec.text, imageIds: rec.imageIds || [], first: true }];
+    (rec.updates || []).forEach(function (u) { items.push(u); });
+
+    el.taskTimeline.innerHTML = items.map(function (it, i) {
+      return '<div class="tl-item">' +
+        '<div class="tl-time">' + (it.first ? '建立 · ' : '第 ' + i + ' 次补充 · ') + DT.cnDate(it.date || DT.toISO(new Date(it.at))) + ' ' + hhmm(it.at) + '</div>' +
+        (it.text ? '<div class="tl-text">' + esc(it.text) + '</div>' : '') +
+        renderAttachmentsHtml(it.imageIds) +
+        (it.id ? '<button class="tl-del" data-delup="' + it.id + '">删除这条补充</button>' : '') +
+        '</div>';
+    }).join('');
+    hydrateMedia(el.taskTimeline);
+  }
+
+  function updateTaskDate() {
+    var d = state.taskDate;
+    el.taskDateLabel.textContent = d === DT.todayISO() ? '今天' : (d === DT.addDays(DT.todayISO(), -1) ? '昨天' : DT.cnDate(d));
+  }
+
+  function addTaskUpdate() {
+    var rec = recById(state.taskId);
+    if (!rec) return;
+    var text = el.taskAddText.value.trim();
+    if (!text && !state.taskImages.length) { toast('写点进展，或添加附件'); return; }
+
+    var now = Date.now();
+    var entry = { id: uuid(), at: now, date: state.taskDate, text: text, imageIds: [] };
+    el.btnTaskAdd.disabled = true;
+
+    Promise.all(state.taskImages.map(function (im) {
+      entry.imageIds.push(im.id);
+      return DB.putImage({
+        id: im.id, recordId: rec.id, blob: im.blob,
+        kind: im.kind || 'image', name: im.name || '', mime: im.mime || '', createdAt: now
+      });
+    })).then(function () {
+      rec.updates = rec.updates || [];
+      rec.updates.push(entry);
+      rec.updatedAt = now;
+      return DB.putRecord(rec);
+    }).then(function () {
+      el.btnTaskAdd.disabled = false;
+      state.taskImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
+      state.taskImages = [];
+      el.taskAddText.value = '';
+      el.taskAddCount.textContent = '';
+      renderTaskImages();
+      renderTaskTimeline(rec);
+      renderTaskHead(rec);
+      return refreshAll().then(function () { toast('已追加进展'); });
+    });
+  }
+
+  /* ---------------- 分享导出与备份导入 ---------------- */
+  function download(content, filename, mime) {
+    var blob = content instanceof Blob ? content : new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function openShare(id) {
+    var rec = recById(id);
+    if (!rec) return;
+    state.shareId = id;
+    renderSharePreview();
+    el.shareMask.hidden = false;
+    el.shareSheet.hidden = false;
+  }
+
+  function renderSharePreview() {
+    var rec = recById(state.shareId);
+    if (!rec) return;
+    var mask = el.optMask.checked;
+    var text = mask ? Parser.maskPrivate(rec.text) : (rec.text || '');
+    var labels = el.optPlaces.checked ? Parser.placeLabels(rec) : [];
+    var meta = ['<span class="rec-cat">' + esc(rec.category || '未分类') + '</span>', '<span class="rec-place">' + esc(rec.date) + '</span>'];
+    labels.forEach(function (p) { meta.push('<span class="rec-place">' + esc(p) + '</span>'); });
+    el.sharePreview.innerHTML =
+      '<div class="sp-text">' + esc(text.slice(0, 160)) + '</div>' +
+      '<div class="sp-meta">' + meta.join('') + '</div>' +
+      '<div class="sp-more">' + (mask ? '已脱敏处理' : '未脱敏') + '</div>';
+  }
+
+  function saveShareHtml() {
+    var rec = recById(state.shareId);
+    if (!rec) return;
+    var mask = el.optMask.checked;
+    var incPhotos = el.optPhotos.checked;
+    var incUpdates = el.optUpdates.checked;
+    var incPlaces = el.optPlaces.checked;
+
+    var items = [{ at: rec.createdAt, date: rec.date, text: mask ? Parser.maskPrivate(rec.text) : rec.text, imageIds: rec.imageIds || [], first: true }];
+    if (incUpdates) {
+      (rec.updates || []).forEach(function (u) {
+        items.push({ at: u.at, date: u.date, text: mask ? Parser.maskPrivate(u.text) : u.text, imageIds: u.imageIds || [] });
+      });
+    }
+
+    Promise.all(items.map(function (it) {
+      var ids = incPhotos ? (it.imageIds || []) : [];
+      return Promise.all(ids.map(function (id) {
+        return DB.getImage(id).then(function (im) {
+          if (!im || !im.blob || im.kind !== 'image') return null;
+          return blobToDataURL(im.blob);
+        });
+      })).then(function (urls) {
+        return { date: it.date, first: it.first, text: it.text, images: urls.filter(Boolean) };
+      });
+    })).then(function (resolvedItems) {
+      var places = incPlaces ? Parser.placeLabels(rec) : [];
+      var placesHtml = places.map(function (x) { return '<span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#EEF1EE;color:#6A736D">' + esc(x) + '</span>'; }).join('');
+      var itemsHtml = resolvedItems.map(function (it, i) {
+        var imgs = it.images.map(function (d) { return '<img src="' + d + '" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #E4E8E4">'; }).join('');
+        return '<div style="padding:10px 0;border-bottom:1px dashed #E4E8E4"><div style="font-size:11.5px;color:#9AA39C;margin-bottom:4px">' + (it.first ? '建立' : '第 ' + i + ' 次补充') + ' · ' + esc(it.date) + '</div><div style="white-space:pre-wrap">' + esc(it.text || '') + '</div>' + (imgs ? '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">' + imgs + '</div>' : '') + '</div>';
+      }).join('');
+
+      var html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>工作记录分享</title></head><body style="margin:0;padding:18px 16px;background:#F4F6F4;color:#1B211D;font-family:sans-serif;line-height:1.7"><div style="max-width:680px;margin:0 auto;background:#fff;border-radius:14px;padding:18px"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"><span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#E7F0EC;color:#1F6F5C">' + esc(rec.category || '未分类') + '</span>' + placesHtml + '</div>' + itemsHtml + '</div></body></html>';
+      download(html, '工作记录分享-' + (rec.date || DT.todayISO()) + '.html', 'text/html');
+      toast('已保存为独立分享网页');
+    });
+  }
+
+  function exportAll() {
+    toast('正在打包数据…');
+    DB.allImages().then(function (imgs) {
+      return Promise.all(imgs.map(function (im) {
+        return blobToDataURL(im.blob).then(function (d) {
+          return {
+            id: im.id, recordId: im.recordId, createdAt: im.createdAt,
+            kind: detectMediaKind(im.mime || im.blob.type, im.kind),
+            name: im.name || '',
+            dataUrl: d
+          };
+        });
+      }));
+    }).then(function (images) {
+      var payload = {
+        app: 'community-work-log',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        categories: state.categories,
+        records: state.records,
+        images: images
+      };
+      download(JSON.stringify(payload), '工作台账备份-' + DT.todayISO() + '.json', 'application/json');
+      toast('已导出，共 ' + state.records.length + ' 条记录');
+    });
+  }
+
+  function importAll(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var data;
+      try { data = JSON.parse(fr.result); } catch (e) { toast('文件格式不对'); return; }
+      if (!data || !Array.isArray(data.records)) { toast('这不是本应用导出的备份'); return; }
+
+      var existingRec = new Set(state.records.map(function (r) { return r.id; }));
+      var newRecs = data.records.filter(function (r) { return !existingRec.has(r.id); });
+      var imgs = Array.isArray(data.images) ? data.images : [];
+      var chain = Promise.resolve();
+      var addedImg = 0;
+
+      imgs.forEach(function (im) {
+        chain = chain.then(function () {
+          return DB.getImage(im.id).then(function (exists) {
+            if (exists) return null;
+            var backBlob = dataURLtoBlob(im.dataUrl);
+            return DB.putImage({
+              id: im.id,
+              recordId: im.recordId,
+              blob: backBlob,
+              kind: detectMediaKind(backBlob && backBlob.type, im.kind),
+              name: im.name || '',
+              mime: (backBlob && backBlob.type) || '',
+              createdAt: im.createdAt || Date.now()
+            }).then(function () { addedImg++; });
+          });
+        });
+      });
+
+      chain.then(function () {
+        return Promise.all(newRecs.map(function (r) { return DB.putRecord(r); }));
+      }).then(function () {
+        if (Array.isArray(data.categories) && data.categories.length) {
+          data.categories.forEach(function (c) { if (state.categories.indexOf(c) === -1) state.categories.push(c); });
+          saveCategories();
+        }
+        toast('已导入 ' + newRecs.length + ' 条记录、' + addedImg + ' 个附件');
+        return refreshAll();
+      });
+    };
+    fr.readAsText(file);
+  }
+
+  /* ---------------- Google Drive UI 渲染 ---------------- */
+  function renderCloudUI() {
+    var st = GDrive.status();
+    if (el.btnSync) {
+      el.btnSync.classList.toggle('is-ok', st.connected && !st.syncing && !st.error);
+      el.btnSync.classList.toggle('is-busy', st.syncing);
+      el.btnSync.classList.toggle('is-warn', !!st.error);
+      el.syncDot.className = 'sync-dot ' + (st.connected ? (st.error ? 'warn' : 'on') : '');
+      el.syncText.textContent = st.syncing ? '同步中' : (st.connected ? '已连网盘' : '连网盘');
+    }
+    if (!el.cloudBox) return;
+    if (!st.connected) {
+      el.cloudBox.innerHTML =
+        '<div class="cloud-who"><b>' + (st.userEmail ? esc(st.userEmail) : '未连接 Google Drive') + '</b><span class="cloud-tag off">点击授权连接</span></div>' +
+        '<p class="cloud-meta">连接后，所有记录与照片、视频、音频都会自动备份至 Google Drive 的 <code>00_待办系统云端库</code>，刷新页面会自动保持连接。</p>' +
+        (st.error ? '<p class="cloud-meta" style="color:var(--danger)">' + esc(st.error) + '</p>' : '') +
+        '<div class="cloud-actions"><button class="btn-primary" id="btnGDriveConnect" style="padding:7px 16px;font-size:13.5px;">连接 Google 网盘</button></div>';
+    } else {
+      el.cloudBox.innerHTML =
+        '<div class="cloud-who"><b>' + esc(st.userName || 'Google 账号') + '</b><span class="cloud-tag">' + (st.syncing ? '同步中…' : '已连接 · 自动保持') + '</span></div>' +
+        '<div class="cloud-meta">' +
+        (st.userEmail ? esc(st.userEmail) + '<br>' : '') +
+        '网盘路径：<code>00_待办系统云端库/records.json</code> & <code>media/</code> & <code>inbox/</code>' +
+        (st.lastSyncAt ? '<br>上次同步：' + hhmm(st.lastSyncAt) : '') +
+        '</div>' +
+        (st.error ? '<p class="cloud-meta" style="color:var(--danger)">' + esc(st.error) + '</p>' : '') +
+        '<div class="cloud-actions">' +
+        '<button class="chip-btn" id="btnGDriveSync"' + (st.syncing ? ' disabled' : '') + '>立即同步</button>' +
+        '<button class="chip-btn danger" id="btnGDriveDisconnect">断开连接</button>' +
+        '</div>';
+    }
+  }
+
+  /* ---------------- 导航与公共刷新 ---------------- */
+  function switchView(name) {
+    state.view = name;
+    ['record', 'todo', 'report'].forEach(function (v) {
+      var node = document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1));
+      if (node) node.classList.toggle('is-active', v === name);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
+      t.classList.toggle('is-active', t.getAttribute('data-view') === name);
+    });
+    updateHeader();
+    window.scrollTo(0, 0);
+  }
+
+  function updateHeader() {
+    var today = DT.todayISO();
+    if (state.view === 'record') {
+      el.pageTitle.textContent = '记录';
+      el.headerSub.textContent = DT.cnDateFull(today) + ' ' + DT.weekday(today);
+    } else if (state.view === 'todo') {
+      el.pageTitle.textContent = '待办';
+      var n = state.records.filter(function (r) { return r.isTodo && !r.done; }).length;
+      el.headerSub.textContent = n ? n + ' 项未完成' : '暂无未完成事项';
+    } else {
+      el.pageTitle.textContent = '报告';
+      el.headerSub.textContent = '从记录自动汇总，数字可回溯';
+    }
+  }
+
+  function renderFilterCat() {
+    el.filterCat.innerHTML = '<option value="">全部类别</option>' +
+      state.categories.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+  }
+
+  function renderCatManage() {
+    el.catManage.innerHTML = state.categories.map(function (c) {
+      return '<span class="cat-tag">' + esc(c) + '<button data-rmcat="' + esc(c) + '" aria-label="删除">×</button></span>';
+    }).join('');
+  }
+
+  function renderQuality() {
+    el.btnQuality.textContent = '照片画质：' + (state.originalPhoto ? '原图' : '省空间');
+    el.btnQuality.classList.toggle('is-on', state.originalPhoto);
+  }
+
+  function updateStorageInfo() {
+    DB.usage().then(function (est) {
+      if (!est || !est.usage) { el.storageInfo.textContent = '当前共 ' + state.records.length + ' 条记录'; return; }
+      var mb = (est.usage / 1048576).toFixed(1);
+      el.storageInfo.textContent = '当前共 ' + state.records.length + ' 条记录，本地缓存约 ' + mb + ' MB';
+    });
+  }
+
+  function reloadLocalViews() {
+    return DB.allRecords().then(function (list) {
+      state.records = list;
+      urlCache.clear();
+      renderRecords();
+      renderTodo();
+      renderReport();
+      updateHeader();
+      updateStorageInfo();
+    });
+  }
+
+  function refreshAll() {
+    return reloadLocalViews().then(function () {
+      if (GDrive.status().connected) {
+        return GDrive.syncNow().then(function () {
+          return reloadLocalViews();
+        });
+      }
+    });
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('已复制'); } catch (e) { toast('复制失败'); }
+    document.body.removeChild(ta);
+  }
+
+  function shiftPeriod(dir) {
+    var a = state.reportAnchor;
+    if (state.period === 'day') state.reportAnchor = DT.addDays(a, dir);
+    else if (state.period === 'week') state.reportAnchor = DT.addDays(a, dir * 7);
+    else if (state.period === 'quarter') {
+      var d = DT.fromISO(a);
+      state.reportAnchor = DT.toISO(new Date(d.getFullYear(), d.getMonth() + dir * 3, 1));
+    } else {
+      state.reportAnchor = (DT.fromISO(a).getFullYear() + dir) + '-01-01';
+    }
+    renderReport();
+  }
+
+  function bind() {
+    el.composeText.addEventListener('input', autoGrow);
+    el.composeText.addEventListener('blur', autoGuessPlaces);
+
+    el.composeCats.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-cat]');
+      if (!btn) return;
+      var c = btn.getAttribute('data-cat');
+      state.composeCat = state.composeCat === c ? null : c;
+      renderComposeCats();
+    });
+
+    el.composeLocs.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-place]');
+      if (btn) togglePlace(btn.getAttribute('data-place'));
+    });
+
+    el.fileInput.addEventListener('change', function (e) {
+      if (e.target.files && e.target.files.length) handleFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    el.composeImages.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-del]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-del');
+      state.composeImages = state.composeImages.filter(function (im) {
+        if (im.id === id) { URL.revokeObjectURL(im.url); return false; }
+        return true;
+      });
+      renderComposeImages();
+    });
+
+    el.btnTodoToggle.addEventListener('click', function () {
+      state.todoOn = !state.todoOn;
+      if (state.todoOn && !el.dueInput.value) {
+        var guess = Parser.detectDue(el.composeText.value, state.composeDate);
+        if (guess) el.dueInput.value = guess;
+      }
+      updateTodoUI();
+    });
+
+    el.btnClearDue.addEventListener('click', function () { el.dueInput.value = ''; });
+    el.composeDatePrev.addEventListener('click', function () { state.composeDate = DT.addDays(state.composeDate, -1); updateComposeDate(); });
+    el.composeDateNext.addEventListener('click', function () { state.composeDate = DT.addDays(state.composeDate, 1); updateComposeDate(); });
+    el.btnSave.addEventListener('click', saveCompose);
+
+    el.searchInput.addEventListener('input', function (e) { state.search = e.target.value; renderRecords(); });
+    el.filterCat.addEventListener('change', function (e) { state.filterCat = e.target.value; renderRecords(); });
+
+    el.recordList.addEventListener('click', function (e) {
+      if (e.target.closest('audio')) return;
+      var thumb = e.target.closest('[data-img]');
+      if (thumb && !e.target.closest('[data-act]')) { openLightbox(thumb.getAttribute('data-img')); return; }
+
+      var btn = e.target.closest('[data-act]');
+      if (!btn) {
+        var anyCard = e.target.closest('.rec');
+        if (anyCard) openTask(anyCard.getAttribute('data-id'));
+        return;
+      }
+      var card = btn.closest('.rec');
+      var rid = card.getAttribute('data-id');
+      var act = btn.getAttribute('data-act');
+      var rec = recById(rid);
+      if (!rec) return;
+
+      if (act === 'more') { card.classList.toggle('is-open'); return; }
+      if (act === 'expand') {
+        var box = card.querySelector('.rec-text');
+        var clamped = box.classList.toggle('is-clamped');
+        btn.textContent = clamped ? '展开全文' : '收起';
+        return;
+      }
+      if (act === 'add' || act === 'upd') { openTask(rid); return; }
+      if (act === 'edit') { startEdit(rid); return; }
+      if (act === 'toggle') {
+        if (!rec.isTodo) { rec.isTodo = true; rec.done = false; rec.doneAt = 0; }
+        else { rec.done = !rec.done; rec.doneAt = rec.done ? Date.now() : 0; }
+        rec.updatedAt = Date.now();
+        DB.putRecord(rec).then(function () { refreshAll(); toast(rec.done ? '已办结' : '已转为待办'); });
+        return;
+      }
+      if (act === 'del') {
+        askConfirm('删除这条记录？关联的附件也会一起删除。', '删除确认').then(function (ok) {
+          if (!ok) return;
+          DB.deleteRecord(rid).then(function () { refreshAll(); toast('已删除'); });
+        });
+      }
+    });
+
+    el.todoBody.addEventListener('click', function (e) {
+      var item = e.target.closest('[data-id]');
+      if (!item) return;
+      var rid = item.getAttribute('data-id');
+      var rec = recById(rid);
+      if (!rec) return;
+      if (e.target.closest('[data-act="tick"]')) {
+        rec.done = !rec.done;
+        rec.doneAt = rec.done ? Date.now() : 0;
+        rec.updatedAt = Date.now();
+        DB.putRecord(rec).then(function () { refreshAll(); });
+        return;
+      }
+      openTask(rid);
+    });
+
+    document.querySelectorAll('.tab').forEach(function (t) {
+      t.addEventListener('click', function () { switchView(t.getAttribute('data-view')); });
+    });
+
+    el.periodSeg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-period]');
+      if (!b) return;
+      state.period = b.getAttribute('data-period');
+      Array.prototype.forEach.call(el.periodSeg.children, function (c) { c.classList.toggle('is-active', c === b); });
+      renderReport();
+    });
+
+    el.reportPrev.addEventListener('click', function () { shiftPeriod(-1); });
+    el.reportNext.addEventListener('click', function () { shiftPeriod(1); });
+    el.reportPaper.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-jump]');
+      if (!b) return;
+      var rec = recById(b.getAttribute('data-jump'));
+      if (rec) openTask(rec.id);
+    });
+
+    el.btnCopyReport.addEventListener('click', function () {
+      if (state.reportData && state.reportData.text) fallbackCopy(state.reportData.text);
+    });
+    el.btnDownloadReport.addEventListener('click', function () {
+      if (state.reportData) {
+        download(state.reportData.text, state.reportData.title + '-' + state.reportData.range.start + '.txt', 'text/plain;charset=utf-8');
+        toast('已导出报告');
+      }
+    });
+
+    el.taskAddText.addEventListener('input', function () {
+      el.taskAddCount.textContent = el.taskAddText.value.length ? el.taskAddText.value.length + ' 字' : '';
+    });
+    el.taskFileInput.addEventListener('change', function (e) {
+      if (e.target.files && e.target.files.length) handleFiles(e.target.files, 'task');
+      e.target.value = '';
+    });
+    el.taskAddImages.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-tdel]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-tdel');
+      state.taskImages = state.taskImages.filter(function (im) {
+        if (im.id === id) { URL.revokeObjectURL(im.url); return false; }
+        return true;
+      });
+      renderTaskImages();
+    });
+    el.btnTaskAdd.addEventListener('click', addTaskUpdate);
+    el.btnCloseTask.addEventListener('click', closeTask);
+    el.taskMask.addEventListener('click', closeTask);
+    el.taskDatePrev.addEventListener('click', function () { state.taskDate = DT.addDays(state.taskDate, -1); updateTaskDate(); });
+    el.taskDateNext.addEventListener('click', function () { if (state.taskDate < DT.todayISO()) { state.taskDate = DT.addDays(state.taskDate, 1); updateTaskDate(); } });
+
+    el.taskHead.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tact]');
+      if (!b) return;
+      var rec = recById(state.taskId);
+      if (!rec) return;
+      var act = b.getAttribute('data-tact');
+      if (act === 'toggle') {
+        if (!rec.isTodo) { rec.isTodo = true; rec.done = false; rec.doneAt = 0; }
+        else { rec.done = !rec.done; rec.doneAt = rec.done ? Date.now() : 0; }
+        rec.updatedAt = Date.now();
+        DB.putRecord(rec).then(function () { renderTaskHead(rec); refreshAll(); toast('状态已更新'); });
+      } else if (act === 'edit') { startEdit(rec.id); closeTask(); }
+      else if (act === 'share') { openShare(rec.id); }
+    });
+
+    el.taskTimeline.addEventListener('click', function (e) {
+      if (e.target.closest('audio')) return;
+      var del = e.target.closest('[data-delup]');
+      if (del) {
+        var eid = del.getAttribute('data-delup');
+        askConfirm('删除这条进展补充？', '删除确认').then(function (ok) {
+          if (!ok) return;
+          var rec = recById(state.taskId);
+          if (!rec) return;
+          rec.updates = (rec.updates || []).filter(function (u) { return u.id !== eid; });
+          rec.updatedAt = Date.now();
+          DB.putRecord(rec).then(function () { renderTaskTimeline(rec); refreshAll(); toast('已删除'); });
+        });
+        return;
+      }
+      var thumb = e.target.closest('[data-img]');
+      if (thumb) openLightbox(thumb.getAttribute('data-img'));
+    });
+
+    function openSettingsSheet() {
+      el.settingsMask.hidden = false;
+      el.settingsSheet.hidden = false;
+      el.googleClientIdInput.value = GDrive.getClientId();
+      renderCatManage();
+      renderQuality();
+      updateStorageInfo();
+      renderCloudUI();
+    }
+
+    el.btnSync.addEventListener('click', function () {
+      if (GDrive.status().connected) {
+        toast('正在同步并检查收件箱…');
+        GDrive.syncNow().then(function (st) {
+          reloadLocalViews();
+          if (st && st.error) toast('同步异常：' + st.error);
+          else if (st && st.lastInboxCount > 0) toast('同步完成，已自动收件 ' + st.lastInboxCount + ' 项');
+          else toast('同步完成');
+        });
+      } else {
+        openSettingsSheet();
+      }
+    });
+
+    el.btnSettings.addEventListener('click', openSettingsSheet);
+    el.btnCloseSettings.addEventListener('click', function () { el.settingsMask.hidden = true; el.settingsSheet.hidden = true; });
+    el.settingsMask.addEventListener('click', function () { el.settingsMask.hidden = true; el.settingsSheet.hidden = true; });
+
+    el.cloudBox.addEventListener('click', function (e) {
+      if (e.target.closest('#btnGDriveConnect')) {
+        GDrive.connect().then(function (st) {
+          reloadLocalViews();
+          if (st && st.lastInboxCount > 0) toast('已连接并自动收件 ' + st.lastInboxCount + ' 项');
+          else toast('已连接 Google Drive：00_待办系统云端库');
+        }).catch(function (err) {
+          toast(err.message);
+        });
+      }
+      if (e.target.closest('#btnGDriveSync')) {
+        GDrive.syncNow().then(function (st) {
+          reloadLocalViews();
+          if (st && st.error) toast('同步异常：' + st.error);
+          else if (st && st.lastInboxCount > 0) toast('同步完成，已自动收件 ' + st.lastInboxCount + ' 项');
+          else toast('已与 Google Drive 同步');
+        });
+      }
+      if (e.target.closest('#btnGDriveDisconnect')) {
+        GDrive.disconnect();
+        renderCloudUI();
+        toast('已断开 Google Drive 连接');
+      }
+    });
+
+    el.btnSaveClientId.addEventListener('click', function () {
+      GDrive.setClientId(el.googleClientIdInput.value);
+      toast('已保存 Google Client ID');
+    });
+
+    el.catManage.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-rmcat]');
+      if (!b) return;
+      var c = b.getAttribute('data-rmcat');
+      if (state.categories.length <= 1) { toast('至少保留一个类别'); return; }
+      state.categories = state.categories.filter(function (x) { return x !== c; });
+      saveCategories();
+      renderCatManage(); renderComposeCats(); renderFilterCat(); renderReport();
+    });
+
+    el.btnAddCat.addEventListener('click', function () {
+      var v = el.newCatInput.value.trim();
+      if (!v || state.categories.indexOf(v) !== -1) return;
+      state.categories.push(v);
+      saveCategories();
+      el.newCatInput.value = '';
+      renderCatManage(); renderComposeCats(); renderFilterCat();
+    });
+
+    el.btnQuality.addEventListener('click', function () {
+      state.originalPhoto = !state.originalPhoto;
+      try { localStorage.setItem(PHOTO_KEY, state.originalPhoto ? '1' : '0'); } catch (e) {}
+      renderQuality();
+    });
+
+    el.btnExport.addEventListener('click', exportAll);
+    el.importInput.addEventListener('change', function (e) {
+      if (e.target.files && e.target.files[0]) importAll(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    el.btnClearAll.addEventListener('click', function () {
+      askConfirm('确定清空当前浏览器里的本地缓存？\n（已同步至 Google Drive 网盘的文件不会被删除，重新同步即可拉回）', '清空缓存确认').then(function (ok) {
+        if (!ok) return;
+        DB.clearAll().then(function () { reloadLocalViews(); toast('已清空本地缓存'); });
+      });
+    });
+
+    el.btnSaveHtml.addEventListener('click', saveShareHtml);
+    el.btnCloseShare.addEventListener('click', function () { el.shareMask.hidden = true; el.shareSheet.hidden = true; });
+    el.shareMask.addEventListener('click', function () { el.shareMask.hidden = true; el.shareSheet.hidden = true; });
+    ['optPhotos', 'optUpdates', 'optPlaces', 'optMask'].forEach(function (k) {
+      el[k].addEventListener('change', renderSharePreview);
+    });
+
+    el.lightbox.addEventListener('click', function (e) {
+      if (!e.target.closest('.lightbox-media video, .lightbox-media audio')) closeLightbox();
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && GDrive.status().wasConnected && !GDrive.status().connected) {
+        GDrive.silentRefresh().then(function () { reloadLocalViews(); }).catch(function () {});
+      }
+    });
+
+    window.addEventListener('scroll', function () {
+      document.querySelector('.app-header').classList.toggle('is-scrolled', window.scrollY > 6);
+    });
+  }
+
+  function init() {
+    el = {
+      pageTitle: $('#pageTitle'), headerSub: $('#headerSub'),
+      btnSync: $('#btnSync'), syncDot: $('#syncDot'), syncText: $('#syncText'),
+      composeText: $('#composeText'), composeCats: $('#composeCats'), composeLocs: $('#composeLocs'),
+      placeBlock: $('#placeBlock'), placeOtherRow: $('#placeOtherRow'), placeOtherInput: $('#placeOtherInput'),
+      composeImages: $('#composeImages'), composeDateLabel: $('#composeDateLabel'),
+      composeDatePrev: $('#composeDatePrev'), composeDateNext: $('#composeDateNext'),
+      fileInput: $('#fileInput'), btnTodoToggle: $('#btnTodoToggle'), dueRow: $('#dueRow'),
+      dueInput: $('#dueInput'), btnClearDue: $('#btnClearDue'), btnSave: $('#btnSave'),
+      recordList: $('#recordList'), searchInput: $('#searchInput'), filterCat: $('#filterCat'),
+      todoBody: $('#todoBody'), todoBadge: $('#todoBadge'),
+      periodSeg: $('#periodSeg'), reportPrev: $('#reportPrev'), reportNext: $('#reportNext'),
+      reportRange: $('#reportRange'), reportPaper: $('#reportPaper'),
+      btnCopyReport: $('#btnCopyReport'), btnDownloadReport: $('#btnDownloadReport'),
+      taskMask: $('#taskMask'), taskSheet: $('#taskSheet'), taskHead: $('#taskHead'),
+      taskTimeline: $('#taskTimeline'), taskAddText: $('#taskAddText'), taskAddImages: $('#taskAddImages'),
+      taskAddCount: $('#taskAddCount'), taskFileInput: $('#taskFileInput'), btnTaskAdd: $('#btnTaskAdd'),
+      taskDatePrev: $('#taskDatePrev'), taskDateNext: $('#taskDateNext'), taskDateLabel: $('#taskDateLabel'),
+      btnCloseTask: $('#btnCloseTask'), shareMask: $('#shareMask'), shareSheet: $('#shareSheet'),
+      sharePreview: $('#sharePreview'), optPhotos: $('#optPhotos'), optUpdates: $('#optUpdates'),
+      optPlaces: $('#optPlaces'), optMask: $('#optMask'), btnSaveHtml: $('#btnSaveHtml'),
+      btnCloseShare: $('#btnCloseShare'), btnQuality: $('#btnQuality'), cloudBox: $('#cloudBox'),
+      googleClientIdInput: $('#googleClientIdInput'), btnSaveClientId: $('#btnSaveClientId'),
+      btnSettings: $('#btnSettings'), btnCloseSettings: $('#btnCloseSettings'),
+      settingsMask: $('#settingsMask'), settingsSheet: $('#settingsSheet'),
+      catManage: $('#catManage'), newCatInput: $('#newCatInput'), btnAddCat: $('#btnAddCat'),
+      btnExport: $('#btnExport'), importInput: $('#importInput'), btnClearAll: $('#btnClearAll'),
+      storageInfo: $('#storageInfo'), lightbox: $('#lightbox'), lightboxMedia: $('#lightboxMedia'),
+      toast: $('#toast')
+    };
+
+    loadCategories();
+    loadOriginalPhoto();
+    bind();
+    renderFilterCat();
+    renderComposeCats();
+    renderComposeLocs();
+    updatePlaceUI();
+    updateComposeDate();
+    updateTodoUI();
+    reloadLocalViews().then(function () {
+      GDrive.autoInit();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 </script>
 </body>
 </html>
