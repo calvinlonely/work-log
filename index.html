@@ -10,7 +10,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="工作台账">
 <title>社区工作台账</title>
-<!-- Google Identity Services (GIS) 用于连接 Google Drive 同步 -->
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root {
@@ -92,7 +91,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   align-items: center;
   gap: 5px;
   height: 34px;
-  padding: 0 10px;
+  padding: 0 11px;
   border: 1px solid var(--line);
   border-radius: 17px;
   background: var(--card);
@@ -176,6 +175,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 }
 #composeText::placeholder { color: var(--ink-3); }
 
+/* ---------- 附件与音频展示 ---------- */
 .compose-images { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .compose-images:empty { display: none; }
 .thumb {
@@ -186,8 +186,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   background: var(--line-soft);
   flex: none;
 }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb-del {
   position: absolute; top: 2px; right: 2px;
   width: 20px; height: 20px;
@@ -197,6 +196,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   display: grid; place-items: center;
   font-size: 13px; line-height: 1;
   padding: 0;
+  z-index: 2;
 }
 .thumb-play {
   position: absolute;
@@ -215,7 +215,46 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   border-top: 5px solid transparent;
   border-bottom: 5px solid transparent;
 }
-.thumb.is-video { overflow: hidden; }
+.thumb.is-audio {
+  width: auto;
+  min-width: 150px;
+  max-width: 100%;
+  height: 46px;
+  padding: 0 28px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--brand-soft);
+  border: 1px solid rgba(31, 111, 92, .22);
+  color: var(--brand-ink);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.audio-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  margin-top: 6px;
+  background: var(--brand-soft);
+  border: 1px solid rgba(31, 111, 92, .2);
+  border-radius: 10px;
+  color: var(--brand-ink);
+  font-size: 12.5px;
+}
+.audio-pill audio {
+  height: 32px;
+  flex: 1;
+  min-width: 0;
+}
+.audio-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
 
 .compose-cats {
   display: flex;
@@ -423,6 +462,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 .rec-text { font-size: 14.5px; line-height: 1.62; white-space: pre-wrap; word-break: break-word; }
 .rec-imgs { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
 .rec-imgs .thumb { width: 62px; height: 62px; cursor: zoom-in; }
+.rec-audios { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 
 .rec-actions {
   display: none;
@@ -731,7 +771,6 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   padding: 0;
   text-decoration: underline;
 }
-.tl-empty { font-size: 13px; color: var(--ink-3); padding: 8px 0; }
 
 .task-add {
   border-top: 1px solid var(--line);
@@ -923,7 +962,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 }
 .share-preview .sp-more { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
 
-/* ---------- 自定义确认框 (替代 window.confirm) ---------- */
+/* ---------- 自定义确认弹窗 ---------- */
 .modal-mask {
   position: fixed;
   inset: 0;
@@ -956,6 +995,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 }
 .lightbox-media { max-width: 100%; max-height: 100%; display: flex; align-items: center; justify-content: center; }
 .lightbox-media img, .lightbox-media video { max-width: 100%; max-height: 100%; border-radius: 6px; }
+.lightbox-media audio { width: min(90vw, 420px); }
 
 .toast {
   position: fixed;
@@ -993,7 +1033,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       <path d="M7 18.5h9.6a3.9 3.9 0 00.6-7.75 5.6 5.6 0 00-10.7-1.2A3.95 3.95 0 007 18.5z"></path>
       <path d="M12 11.5v4.2M10.3 13.9l1.7-1.7 1.7 1.7"></path>
     </svg>
-    <span id="syncText">云盘</span>
+    <span id="syncText">连网盘</span>
   </button>
   <button class="icon-btn" id="btnSettings" aria-label="设置">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
@@ -1036,8 +1076,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       </button>
       <label class="chip-btn as-label">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M3.5 17l4.6-4.2 3.6 3.2 3-2.4 3.8 3.4"></path></svg>
-        照片/视频
-        <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
+        照片/视频/音频
+        <input type="file" id="fileInput" accept="image/*,video/*,audio/*" multiple hidden>
       </label>
       <div class="spacer"></div>
       <button class="btn-primary" id="btnSave">保存</button>
@@ -1120,10 +1160,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
   <div class="sheet-body">
     <div class="group">
-      <h3>Google Drive 网盘同步</h3>
+      <h3>Google Drive 网盘同步（全媒体：照片/视频/音频）</h3>
       <div class="cloud-box" id="cloudBox"></div>
       <div class="client-id-box">
-        <p class="hint" style="margin-top:0"><b>Google OAuth Client ID 配置：</b>如你在自建域名或本地文件使用，可粘贴自己的 Google Cloud Web Client ID 并保存；连接后会自动在 Google Drive 根目录建立 <code>00_待办系统云端库</code> 文件夹。</p>
+        <p class="hint" style="margin-top:0"><b>Google OAuth Client ID（已内置）：</b>连接后会自动在 Google Drive 根目录建立 <code>00_待办系统云端库</code> 文件夹，刷新页面会自动保持登录并静默续期。</p>
         <div class="client-id-row">
           <input type="text" id="googleClientIdInput" placeholder="xxx.apps.googleusercontent.com">
           <button class="chip-btn" id="btnSaveClientId">保存 ID</button>
@@ -1141,17 +1181,17 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     </div>
 
     <div class="group">
-      <h3>照片与视频</h3>
-      <p class="hint">张数不限，可一次选多张。视频按原始文件保存，单个超过 200MB 会跳过。</p>
+      <h3>多媒体保存设置</h3>
+      <p class="hint">照片、视频、现场录音均可上传并同步到 Google Drive 网盘（单个文件上限 500MB）。</p>
       <div class="btn-row">
         <button class="chip-btn" id="btnQuality">照片画质：省空间</button>
       </div>
-      <p class="hint" id="qualityHint">省空间：长边压缩到 1600 像素，肉眼几乎看不出差别，占用约为原图的十分之一。原图模式适合需要打印或留存细节的场合。</p>
+      <p class="hint" id="qualityHint">省空间：照片长边压缩到 1600 像素，占用约为原图的十分之一；视频和音频始终按原文件保存。</p>
     </div>
 
     <div class="group">
       <h3>数据备份与旧系统迁移</h3>
-      <p class="hint">支持直接导入原系统导出的《工作台账备份-日期.json》或《工作台账-云端备份-日期.json》，按记录 ID 自动去重合并；也可随时导出标准 JSON 备份存入网盘。</p>
+      <p class="hint">支持直接导入原系统导出的《工作台账备份-日期.json》或《工作台账-云端备份-日期.json》，按记录 ID 自动去重合并并同步至网盘。</p>
       <div class="btn-row">
         <button class="chip-btn" id="btnExport">导出全部数据</button>
         <label class="chip-btn as-label">
@@ -1165,7 +1205,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     <div class="group">
       <h3>数据清理</h3>
       <div class="btn-row">
-        <button class="chip-btn danger" id="btnClearAll">清空当前浏览器数据</button>
+        <button class="chip-btn danger" id="btnClearAll">清空当前浏览器缓存</button>
       </div>
     </div>
   </div>
@@ -1204,8 +1244,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     <div class="compose-foot">
       <label class="chip-btn as-label">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M3.5 17l4.6-4.2 3.6 3.2 3-2.4 3.8 3.4"></path></svg>
-        照片/视频
-        <input type="file" id="taskFileInput" accept="image/*,video/*" multiple hidden>
+        照片/视频/音频
+        <input type="file" id="taskFileInput" accept="image/*,video/*,audio/*" multiple hidden>
       </label>
       <span class="add-count" id="taskAddCount"></span>
       <div class="spacer"></div>
@@ -1265,7 +1305,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   'use strict';
 
   /* =========================================================
-     1. 通用工具与自定义确认弹窗 (禁用 window.confirm/alert)
+     1. 通用工具与自定义确认弹窗
      ========================================================= */
   var $ = function (s) { return document.querySelector(s); };
   function esc(s) {
@@ -1281,11 +1321,6 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   function hhmm(ts) {
     var d = new Date(ts);
     return pad(d.getHours()) + ':' + pad(d.getMinutes());
-  }
-  function humanSize(bytes) {
-    if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
-    if (bytes >= 1024) return Math.round(bytes / 1024) + ' KB';
-    return bytes + ' B';
   }
 
   function askConfirm(msg, title) {
@@ -1308,7 +1343,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   /* =========================================================
-     2. 日期与本地规则识别 (原 parser.js)
+     2. 日期与本地规则识别
      ========================================================= */
   var WEEK_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -1448,7 +1483,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   };
 
   /* =========================================================
-     3. 报告生成模块 (原 report.js)
+     3. 报告生成模块
      ========================================================= */
   var Report = (function () {
     function rangeOf(period, anchor) {
@@ -1488,7 +1523,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var PERIOD_WORD = { day: '本日', week: '本周', quarter: '本季度', year: '本年度' };
     var CN_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
-    function photosOf(rec) { return (rec.imageIds && rec.imageIds.length) || 0; }
+    function mediaCountOf(rec) { return (rec.imageIds && rec.imageIds.length) || 0; }
     function lastUpdateAt(rec) {
       var us = rec && rec.updates;
       return (us && us.length) ? (us[us.length - 1].at || null) : null;
@@ -1518,7 +1553,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return a.createdAt - b.createdAt;
       });
 
-      var photoTotal = asc.reduce(function (n, r) { return n + photosOf(r); }, 0);
+      var photoTotal = asc.reduce(function (n, r) { return n + mediaCountOf(r); }, 0);
       var progress = [];
       records.forEach(function (r) {
         (r.updates || []).forEach(function (u) {
@@ -1575,7 +1610,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         if (asc.length) head.push('新增记录 ' + asc.length + ' 项');
         if (progress.length) head.push('推进长期任务 ' + progress.length + ' 次');
         if (finishes.length) head.push('办结 ' + finishes.length + ' 项');
-        overview.push(word + '工作：' + head.join('、') + (mediaTotal ? '，留存现场照片/视频 ' + mediaTotal + ' 份' : '') + '。');
+        overview.push(word + '工作：' + head.join('、') + (mediaTotal ? '，留存现场附件 ' + mediaTotal + ' 份' : '') + '。');
         if (catOrder.length) overview.push('按类别分布：' + catOrder.map(function (c) { return c + ' ' + catCount[c] + ' 项'; }).join('、') + '。');
         if (placeOrder.length) overview.push('按地点分布：' + placeOrder.map(function (p) { return p + ' ' + placeCount[p] + ' 项'; }).join('、') + '。');
         if (pending.length) overview.push('截至本次统计，尚有 ' + pending.length + ' 项待办未办结。');
@@ -1585,8 +1620,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (period === 'day' || period === 'week') {
         asc.forEach(function (r) {
           sections.push({
-            cat: r.category || '未分类', date: r.date, text: r.text || '（仅照片/视频）',
-            photos: photosOf(r), todo: r.isTodo, done: r.done, loc: Parser.placeText(r),
+            cat: r.category || '未分类', date: r.date, text: r.text || '（仅附件）',
+            photos: mediaCountOf(r), todo: r.isTodo, done: r.done, loc: Parser.placeText(r),
             upd: (r.updates && r.updates.length) || 0, lastUpdAt: lastUpdateAt(r)
           });
         });
@@ -1595,8 +1630,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           var list = asc.filter(function (r) { return (r.category || '未分类') === c; });
           list.slice(0, 40).forEach(function (r) {
             sections.push({
-              cat: c, date: r.date, text: r.text || '（仅照片/视频）',
-              photos: photosOf(r), todo: r.isTodo, done: r.done, loc: Parser.placeText(r),
+              cat: c, date: r.date, text: r.text || '（仅附件）',
+              photos: mediaCountOf(r), todo: r.isTodo, done: r.done, loc: Parser.placeText(r),
               upd: (r.updates && r.updates.length) || 0, lastUpdAt: lastUpdateAt(r)
             });
           });
@@ -1615,7 +1650,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         sections.forEach(function (s) {
           var flag = s.todo ? (s.done ? '〔已办结〕' : '〔待办〕') : '';
           L.push(DT.cnDate(s.date) + ' 【' + s.cat + '】' + (s.loc ? '〔' + s.loc + '〕' : '') + flag + ' ' + s.text +
-            (s.photos ? '（照片/视频 ' + s.photos + ' 份）' : '') + updSuffix(s));
+            (s.photos ? '（附件 ' + s.photos + ' 份）' : '') + updSuffix(s));
         });
       } else {
         var curCat = null;
@@ -1624,7 +1659,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           if (s.cat !== curCat) { curCat = s.cat; L.push(''); L.push('【' + s.cat + '】'); }
           var flag = s.todo ? (s.done ? '〔已办结〕' : '〔待办〕') : '';
           L.push(DT.cnDate(s.date) + ' ' + (s.loc ? '〔' + s.loc + '〕' : '') + flag + s.text +
-            (s.photos ? '（照片/视频 ' + s.photos + ' 份）' : '') + updSuffix(s));
+            (s.photos ? '（附件 ' + s.photos + ' 份）' : '') + updSuffix(s));
         });
       }
 
@@ -1633,8 +1668,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         progress.forEach(function (p, i) {
           var r = p.rec, loc = Parser.placeText(r), ph = (p.u.imageIds && p.u.imageIds.length) || 0;
           L.push((i + 1) + '. ' + DT.cnDate(p.date) + ' 【' + (r.category || '未分类') + '】' +
-            (loc ? '〔' + loc + '〕' : '') + '推进「' + clip(r.text || '（仅照片/视频）', 24) + '」→ ' + (p.u.text || '（仅照片/视频）') +
-            (ph ? '（照片/视频 ' + ph + ' 份）' : '') + '（任务建立于 ' + DT.cnDate(r.date) + '）');
+            (loc ? '〔' + loc + '〕' : '') + '推进「' + clip(r.text || '（仅附件）', 24) + '」→ ' + (p.u.text || '（仅附件）') +
+            (ph ? '（附件 ' + ph + ' 份）' : '') + '（任务建立于 ' + DT.cnDate(r.date) + '）');
         });
       }
 
@@ -1643,7 +1678,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         finishes.forEach(function (r, i) {
           var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
           L.push((i + 1) + '. ' + DT.cnDate(finishDate(r)) + ' 【' + (r.category || '未分类') + '】' +
-            (loc ? '〔' + loc + '〕' : '') + clip(r.text || '（仅照片/视频）', 40) + (upd ? '（累计推进 ' + upd + ' 次）' : ''));
+            (loc ? '〔' + loc + '〕' : '') + clip(r.text || '（仅附件）', 40) + (upd ? '（累计推进 ' + upd + ' 次）' : ''));
         });
       }
 
@@ -1657,7 +1692,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           var late = r.due ? DT.daysBetween(r.due, lateRef) : 0;
           var lateTxt = late > 0 ? '，已逾期 ' + late + ' 天' : '';
           var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
-          L.push((i + 1) + '. ' + (r.text || '（仅照片/视频）') + (loc ? '〔' + loc + '〕' : '') +
+          L.push((i + 1) + '. ' + (r.text || '（仅附件）') + (loc ? '〔' + loc + '〕' : '') +
             (upd ? '（已推进 ' + upd + ' 次' + (lastUpdateAt(r) ? '，最近 ' + DT.cnDate(DT.toISO(new Date(lastUpdateAt(r)))) : '') + '）' : '') +
             '（' + due + lateTxt + '）');
         });
@@ -1680,7 +1715,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           H.push('<div class="rp-item"><span class="rp-muted">' + esc(DT.cnDate(s.date)) + '</span> <b>【' + esc(s.cat) + '】</b> ' +
             (s.loc ? '<span class="rp-place">' + esc(s.loc) + '</span> ' : '') +
             (s.todo ? '<span class="rp-muted">' + (s.done ? '〔已办结〕' : '〔待办〕') + '</span> ' : '') +
-            esc(s.text) + (s.photos ? ' <span class="rp-muted">（照片/视频 ' + s.photos + ' 份）</span>' : '') +
+            esc(s.text) + (s.photos ? ' <span class="rp-muted">（附件 ' + s.photos + ' 份）</span>' : '') +
             (s.upd ? ' <span class="rp-muted">' + esc(updSuffix(s)) + '</span>' : '') + '</div>');
         });
       } else {
@@ -1691,7 +1726,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           H.push('<div class="rp-item"><span class="rp-muted">' + esc(DT.cnDate(s.date)) + '</span> ' +
             (s.loc ? '<span class="rp-place">' + esc(s.loc) + '</span> ' : '') +
             (s.todo ? '<span class="rp-muted">' + (s.done ? '〔已办结〕' : '〔待办〕') + '</span> ' : '') +
-            esc(s.text) + (s.photos ? ' <span class="rp-muted">（照片/视频 ' + s.photos + ' 份）</span>' : '') +
+            esc(s.text) + (s.photos ? ' <span class="rp-muted">（附件 ' + s.photos + ' 份）</span>' : '') +
             (s.upd ? ' <span class="rp-muted">' + esc(updSuffix(s)) + '</span>' : '') + '</div>');
         });
       }
@@ -1701,8 +1736,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         progress.forEach(function (p, i) {
           var r = p.rec, loc = Parser.placeText(r), ph = (p.u.imageIds && p.u.imageIds.length) || 0;
           H.push('<div class="rp-item">' + (i + 1) + '. <span class="rp-muted">' + esc(DT.cnDate(p.date)) + '</span> <b>【' + esc(r.category || '未分类') + '】</b> ' +
-            (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') + '推进「' + esc(clip(r.text || '（仅照片/视频）', 24)) + '」→ ' +
-            esc(p.u.text || '（仅照片/视频）') + (ph ? ' <span class="rp-muted">（照片/视频 ' + ph + ' 份）</span>' : '') +
+            (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') + '推进「' + esc(clip(r.text || '（仅附件）', 24)) + '」→ ' +
+            esc(p.u.text || '（仅附件）') + (ph ? ' <span class="rp-muted">（附件 ' + ph + ' 份）</span>' : '') +
             ' <span class="rp-muted">（任务建立于 ' + esc(DT.cnDate(r.date)) + '）</span><button class="rp-jump" data-jump="' + esc(r.id) + '">查看</button></div>');
         });
       }
@@ -1712,7 +1747,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         finishes.forEach(function (r, i) {
           var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
           H.push('<div class="rp-item">' + (i + 1) + '. <span class="rp-muted">' + esc(DT.cnDate(finishDate(r))) + '</span> <b>【' + esc(r.category || '未分类') + '】</b> ' +
-            (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') + esc(clip(r.text || '（仅照片/视频）', 40)) +
+            (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') + esc(clip(r.text || '（仅附件）', 40)) +
             (upd ? ' <span class="rp-muted">（累计推进 ' + upd + ' 次）</span>' : '') + '<button class="rp-jump" data-jump="' + esc(r.id) + '">查看</button></div>');
         });
       }
@@ -1726,7 +1761,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           var late = r.due ? DT.daysBetween(r.due, lateRef) : 0;
           var lateTxt = late > 0 ? '，<span style="color:#B3352F">已逾期 ' + late + ' 天</span>' : '';
           var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
-          H.push('<div class="rp-item">' + (i + 1) + '. ' + esc(r.text || '（仅照片/视频）') +
+          H.push('<div class="rp-item">' + (i + 1) + '. ' + esc(r.text || '（仅附件）') +
             (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') +
             (upd ? '<span class="rp-muted">已推进 ' + upd + ' 次' + (lastUpdateAt(r) ? '，最近 ' + esc(DT.cnDate(DT.toISO(new Date(lastUpdateAt(r))))) : '') + '</span> ' : '') +
             '<span class="rp-muted">（' + esc(due) + lateTxt + '）</span></div>');
@@ -1740,7 +1775,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   })();
 
   /* =========================================================
-     4. 本地数据库引擎 (IndexedDB，支持离线/即刻打开可用 + 内存降级)
+     4. 本地数据库引擎 (IndexedDB 缓存 + 墓碑同步支持)
      ========================================================= */
   var DB = (function () {
     var DB_NAME = 'community-work-log';
@@ -1836,13 +1871,28 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           return sortRecords(list.filter(function (r) { return !r.deleted; }));
         });
       },
+      allRecordsRaw: function () {
+        return run('records', 'readonly',
+          function (s) { return wrap(s.getAll()); },
+          function () { return Array.from(_mem.records.values()); }
+        ).then(sortRecords);
+      },
       deleteRecord: function (id) {
         return this.imagesOfRecord(id).then(function (imgs) {
           return Promise.all(imgs.map(function (im) { return DB.deleteImage(im.id); }));
         }).then(function () {
+          return DB.getRecord(id);
+        }).then(function (rec) {
+          if (!rec) return null;
+          rec.deleted = true;
+          rec.syncDirty = 1;
+          rec.updatedAt = Date.now();
+          rec.text = '';
+          rec.imageIds = [];
+          rec.updates = [];
           return run('records', 'readwrite',
-            function (s) { return wrap(s.delete(id)); },
-            function () { _mem.records.delete(id); return true; }
+            function (s) { return wrap(s.put(rec)); },
+            function () { _mem.records.set(id, rec); return rec; }
           );
         });
       },
@@ -1876,18 +1926,6 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           function () { _mem.images.delete(id); return true; }
         );
       },
-      getMeta: function (key) {
-        return run('meta', 'readonly',
-          function (s) { return wrap(s.get(key)); },
-          function () { return _mem.meta.has(key) ? { value: _mem.meta.get(key) } : null; }
-        ).then(function (r) { return r ? r.value : null; });
-      },
-      setMeta: function (key, value) {
-        return run('meta', 'readwrite',
-          function (s) { return wrap(s.put({ key: key, value: value })); },
-          function () { _mem.meta.set(key, value); return true; }
-        );
-      },
       clearAll: function () {
         return Promise.all(['records', 'images', 'meta'].map(function (n) {
           return run(n, 'readwrite',
@@ -1906,16 +1944,24 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   })();
 
   /* =========================================================
-     5. Google Drive 网盘双向同步模块 (00_待办系统云端库)
+     5. Google Drive 网盘静默长效连接 & 全媒体同步模块
      ========================================================= */
   var GDrive = (function () {
+    var DEFAULT_CLIENT_ID = '943036681044-rd1oe6i3gg8ed9o295gei8e5f4rkslud.apps.googleusercontent.com';
     var FOLDER_NAME = '00_待办系统云端库';
     var DB_FILE_NAME = 'records.json';
     var MEDIA_FOLDER_NAME = 'media';
-    var SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+    var SCOPE = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
+
     var CID_KEY = 'cwl.googleClientId';
+    var TOKEN_KEY = 'cwl.gd.token';
+    var EXPIRES_KEY = 'cwl.gd.expiresAt';
+    var CONNECTED_KEY = 'cwl.gd.wasConnected';
+    var HINT_KEY = 'cwl.gd.userHint';
+    var USER_NAME_KEY = 'cwl.gd.userName';
 
     var token = null;
+    var expiresAt = 0;
     var userEmail = '';
     var userName = '';
     var rootFolderId = null;
@@ -1924,27 +1970,142 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var syncing = false;
     var lastSyncAt = 0;
     var lastError = '';
+    var refreshTimer = null;
 
     function getClientId() {
-      try { return (localStorage.getItem(CID_KEY) || '').trim(); } catch (e) { return ''; }
+      try {
+        var v = (localStorage.getItem(CID_KEY) || '').trim();
+        return v || DEFAULT_CLIENT_ID;
+      } catch (e) {
+        return DEFAULT_CLIENT_ID;
+      }
     }
+
     function setClientId(v) {
       try {
         if (v && v.trim()) localStorage.setItem(CID_KEY, v.trim());
-        else localStorage.removeItem(CID_KEY);
+        else localStorage.setItem(CID_KEY, DEFAULT_CLIENT_ID);
       } catch (e) {}
     }
 
+    function saveSession(accessToken, expiresInSec) {
+      token = accessToken;
+      expiresAt = Date.now() + (Number(expiresInSec || 3500) * 1000);
+      try {
+        localStorage.setItem(TOKEN_KEY, token);
+        localStorage.setItem(EXPIRES_KEY, String(expiresAt));
+        localStorage.setItem(CONNECTED_KEY, 'true');
+      } catch (e) {}
+      scheduleSilentRefresh();
+    }
+
+    function restoreSessionFromStorage() {
+      try {
+        var savedToken = localStorage.getItem(TOKEN_KEY);
+        var savedExp = Number(localStorage.getItem(EXPIRES_KEY) || '0');
+        userEmail = localStorage.getItem(HINT_KEY) || '';
+        userName = localStorage.getItem(USER_NAME_KEY) || userEmail || '';
+        if (savedToken && savedExp > Date.now() + 300000) {
+          token = savedToken;
+          expiresAt = savedExp;
+          return 'valid';
+        }
+        if (localStorage.getItem(CONNECTED_KEY) === 'true') {
+          return 'needs_refresh';
+        }
+      } catch (e) {}
+      return 'none';
+    }
+
+    function scheduleSilentRefresh() {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(function () {
+        try {
+          if (localStorage.getItem(CONNECTED_KEY) === 'true') {
+            silentRefresh().catch(function () {});
+          }
+        } catch (e) {}
+      }, 45 * 60 * 1000);
+    }
+
     function status() {
+      var wasConn = false;
+      try { wasConn = localStorage.getItem(CONNECTED_KEY) === 'true'; } catch (e) {}
       return {
-        connected: !!token,
+        connected: !!(token && expiresAt > Date.now()),
+        wasConnected: wasConn,
         userName: userName,
         userEmail: userEmail,
         syncing: syncing,
         lastSyncAt: lastSyncAt,
-        error: lastError,
-        hasClientId: !!getClientId()
+        error: lastError
       };
+    }
+
+    function requestToken(promptMode) {
+      return new Promise(function (resolve, reject) {
+        var cid = getClientId();
+        if (!cid) { reject(new Error('缺少 Google Client ID')); return; }
+
+        var attempts = 0;
+        function tryInit() {
+          if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+            var client = window.google.accounts.oauth2.initTokenClient({
+              client_id: cid,
+              scope: SCOPE,
+              hint: userEmail || undefined,
+              callback: function (resp) {
+                if (resp.error) {
+                  lastError = resp.error_description || resp.error;
+                  reject(new Error('授权未完成：' + lastError));
+                  return;
+                }
+                saveSession(resp.access_token, resp.expires_in);
+                lastError = '';
+                resolve(resp.access_token);
+              },
+              error_callback: function (err) {
+                reject(new Error((err && err.message) || '弹窗被拦截或取消'));
+              }
+            });
+            client.requestAccessToken({ prompt: promptMode });
+          } else if (attempts < 25) {
+            attempts++;
+            setTimeout(tryInit, 200);
+          } else {
+            reject(new Error('Google 授权组件加载超时，请检查网络后刷新'));
+          }
+        }
+        tryInit();
+      });
+    }
+
+    function silentRefresh() {
+      return requestToken('').then(function () {
+        renderCloudUI();
+        return syncNow();
+      });
+    }
+
+    function connect() {
+      return requestToken('consent').then(function () {
+        return syncNow();
+      });
+    }
+
+    function disconnect() {
+      if (token && window.google && window.google.accounts && window.google.accounts.oauth2) {
+        try { window.google.accounts.oauth2.revoke(token, function () {}); } catch (e) {}
+      }
+      token = null; expiresAt = 0;
+      rootFolderId = null; mediaFolderId = null; recordsFileId = null;
+      lastError = '';
+      if (refreshTimer) clearTimeout(refreshTimer);
+      try {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(EXPIRES_KEY);
+        localStorage.removeItem(CONNECTED_KEY);
+      } catch (e) {}
     }
 
     function apiFetch(url, opts) {
@@ -1954,10 +2115,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       return fetch(url, opts).then(function (res) {
         if (res.status === 401) {
           token = null;
-          throw new Error('Google 授权已过期，请重新点击连接');
+          return silentRefresh().then(function () {
+            opts.headers['Authorization'] = 'Bearer ' + token;
+            return fetch(url, opts);
+          });
         }
         if (!res.ok) {
-          return res.text().then(function (t) {
+          return res.text().then(function () {
             throw new Error('Drive API 错误 (' + res.status + ')');
           });
         }
@@ -1965,52 +2129,18 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       });
     }
 
-    function connect() {
-      return new Promise(function (resolve, reject) {
-        var cid = getClientId();
-        if (!cid) {
-          reject(new Error('请先在下方输入框填入你的 Google OAuth Client ID 并保存'));
-          return;
-        }
-        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-          reject(new Error('Google 授权组件加载中，请稍等 2 秒再试或检查网络'));
-          return;
-        }
-        var client = window.google.accounts.oauth2.initTokenClient({
-          client_id: cid,
-          scope: SCOPE,
-          callback: function (resp) {
-            if (resp.error) {
-              lastError = resp.error_description || resp.error;
-              reject(new Error('授权失败：' + lastError));
-              return;
-            }
-            token = resp.access_token;
-            lastError = '';
-            syncNow().then(resolve).catch(reject);
-          }
-        });
-        client.requestAccessToken({ prompt: 'consent' });
-      });
-    }
-
-    function disconnect() {
-      if (token && window.google && window.google.accounts && window.google.accounts.oauth2) {
-        try { window.google.accounts.oauth2.revoke(token, function () {}); } catch (e) {}
-      }
-      token = null; userEmail = ''; userName = '';
-      rootFolderId = null; mediaFolderId = null; recordsFileId = null;
-      lastError = '';
-    }
-
     function fetchProfile() {
       return apiFetch('https://www.googleapis.com/oauth2/v3/userinfo')
         .then(function (r) { return r.json(); })
         .then(function (info) {
-          userEmail = info.email || '';
+          userEmail = info.email || userEmail || '';
           userName = info.name || info.email || 'Google 账号';
+          try {
+            if (userEmail) localStorage.setItem(HINT_KEY, userEmail);
+            if (userName) localStorage.setItem(USER_NAME_KEY, userName);
+          } catch (e) {}
         })
-        .catch(function () { userName = 'Google 账号'; });
+        .catch(function () { if (!userName) userName = 'Google 账号'; });
     }
 
     function ensureFolder(name, parentId) {
@@ -2079,7 +2209,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         .then(function (cloudData) {
           var cloudRecs = (cloudData && Array.isArray(cloudData.records)) ? cloudData.records : [];
           var cloudMedia = (cloudData && cloudData.mediaMeta) ? cloudData.mediaMeta : {};
-          return DB.allRecords().then(function (localRecs) {
+          return DB.allRecordsRaw().then(function (localRecs) {
             var map = new Map();
             cloudRecs.forEach(function (r) { map.set(r.id, r); });
             localRecs.forEach(function (lr) {
@@ -2095,6 +2225,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             })).then(function () {
               return DB.allImages();
             }).then(function (localImgs) {
+              /* 上传所有本地未上传的照片、视频、音频至 Google Drive */
               var upChain = Promise.resolve();
               localImgs.forEach(function (im) {
                 if (!im || !im.blob) return;
@@ -2107,16 +2238,23 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
                 }
                 upChain = upChain.then(function () {
                   var mime = im.mime || im.blob.type || 'application/octet-stream';
-                  var ext = (mime.split('/')[1] || 'bin').split(';')[0].replace('jpeg', 'jpg');
+                  var ext = (mime.split('/')[1] || 'bin').split(';')[0].replace('jpeg', 'jpg').replace('mpeg', 'mp3');
                   return uploadMultipart(null, im.id + '.' + ext, mediaFolderId, mime, im.blob)
                     .then(function (f) {
                       im.driveFileId = f.id;
-                      cloudMedia[im.id] = { driveFileId: f.id, kind: im.kind || 'image', mime: mime };
+                      cloudMedia[im.id] = {
+                        driveFileId: f.id,
+                        kind: im.kind || 'image',
+                        mime: mime,
+                        name: im.name || ''
+                      };
                       return DB.putImage(im);
                     }).catch(function () {});
                 });
               });
+
               return upChain.then(function () {
+                /* 下载云端新增的照片、视频、音频到本地 */
                 var downChain = Promise.resolve();
                 Object.keys(cloudMedia).forEach(function (mid) {
                   var meta = cloudMedia[mid];
@@ -2133,6 +2271,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
                             blob: blob,
                             kind: meta.kind || 'image',
                             mime: meta.mime || blob.type,
+                            name: meta.name || '',
                             driveFileId: meta.driveFileId,
                             createdAt: Date.now()
                           });
@@ -2142,11 +2281,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
                 });
                 return downChain;
               }).then(function () {
+                var activeRecords = merged.filter(function (r) { return !r.deleted; });
                 var payload = {
                   app: 'community-work-log',
                   version: 2,
                   updatedAt: new Date().toISOString(),
-                  records: merged,
+                  categories: state.categories,
+                  records: activeRecords,
                   mediaMeta: cloudMedia
                 };
                 return uploadMultipart(recordsFileId, DB_FILE_NAME, rootFolderId, 'application/json', JSON.stringify(payload, null, 2));
@@ -2166,28 +2307,42 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         });
     }
 
+    function autoInit() {
+      var mode = restoreSessionFromStorage();
+      renderCloudUI();
+      if (mode === 'valid') {
+        scheduleSilentRefresh();
+        syncNow().then(function () { reloadLocalViews(); });
+      } else if (mode === 'needs_refresh') {
+        silentRefresh().then(function () { reloadLocalViews(); }).catch(function () {
+          lastError = '登录状态已到期，请点“连接 Google 网盘”重新授权';
+          renderCloudUI();
+        });
+      }
+    }
+
     return {
       getClientId: getClientId,
       setClientId: setClientId,
       status: status,
       connect: connect,
       disconnect: disconnect,
-      syncNow: syncNow
+      syncNow: syncNow,
+      silentRefresh: silentRefresh,
+      autoInit: autoInit
     };
   })();
 
   /* =========================================================
-     6. 主应用界面与交互逻辑 (原 app.js)
+     6. 主应用界面与交互逻辑
      ========================================================= */
   var DEFAULT_CATS = ['走访入户', '矛盾调解', '宣传动员', '台账材料', '会议培训', '应急处置', '楼道清理', '12345工单', '其他'];
   var CAT_KEY = 'cwl.categories';
   var DEFAULT_PLACES = ['六里2栋', '六里3栋', '六里4栋', '街道', '其他'];
   var MAX_SIDE = 1600;
   var QUALITY = 0.85;
-  var MAX_FILE_MB = 200;
+  var MAX_FILE_MB = 500;
   var PHOTO_KEY = 'cwl.originalPhoto';
-  var SHARE_MAX_SIDE = 1100;
-  var SHARE_QUALITY = 0.72;
 
   var el = {};
   var urlCache = new Map();
@@ -2274,12 +2429,19 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
   }
 
+  function detectMediaKind(mime, explicitKind) {
+    if (explicitKind) return explicitKind;
+    if (/^video\//.test(mime || '')) return 'video';
+    if (/^audio\//.test(mime || '')) return 'audio';
+    return 'image';
+  }
+
   function getMedia(id) {
     if (urlCache.has(id)) return Promise.resolve(urlCache.get(id));
     return DB.getImage(id).then(function (im) {
       if (!im || !im.blob) return null;
-      var kind = im.kind || (/^video\//.test((im.blob && im.blob.type) || '') ? 'video' : 'image');
-      var m = { url: URL.createObjectURL(im.blob), kind: kind };
+      var kind = detectMediaKind(im.mime || im.blob.type, im.kind);
+      var m = { url: URL.createObjectURL(im.blob), kind: kind, name: im.name || '现场录音' };
       urlCache.set(id, m);
       return m;
     }).catch(function () { return null; });
@@ -2300,11 +2462,24 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           badge.className = 'thumb-play';
           node.appendChild(badge);
           node.classList.add('is-video');
+        } else if (m.kind === 'audio') {
+          node.classList.add('is-audio');
+          node.innerHTML = '<span>🎵 ' + esc(m.name || '现场录音') + '</span>';
         } else {
           var img = document.createElement('img');
           img.src = m.url; img.alt = '照片'; img.loading = 'lazy';
           node.appendChild(img);
         }
+      });
+    });
+
+    var audioNodes = root.querySelectorAll('[data-audio]');
+    Array.prototype.forEach.call(audioNodes, function (node) {
+      var id = node.getAttribute('data-audio');
+      getMedia(id).then(function (m) {
+        if (!m || m.kind !== 'audio') { node.remove(); return; }
+        node.innerHTML = '<span class="audio-name" title="' + esc(m.name) + '">🎵 ' + esc(m.name) + '</span>' +
+          '<audio controls preload="metadata" src="' + m.url + '"></audio>';
       });
     });
   }
@@ -2317,6 +2492,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         var v = document.createElement('video');
         v.src = m.url; v.controls = true; v.autoplay = true; v.playsInline = true;
         el.lightboxMedia.appendChild(v);
+      } else if (m.kind === 'audio') {
+        var a = document.createElement('audio');
+        a.src = m.url; a.controls = true; a.autoplay = true;
+        el.lightboxMedia.appendChild(a);
       } else {
         var img = document.createElement('img');
         img.src = m.url; img.alt = '查看照片';
@@ -2327,8 +2506,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   function closeLightbox() {
-    var v = el.lightboxMedia.querySelector('video');
-    if (v) v.pause();
+    var media = el.lightboxMedia.querySelector('video, audio');
+    if (media) media.pause();
     el.lightbox.hidden = true;
     el.lightboxMedia.innerHTML = '';
   }
@@ -2394,6 +2573,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   function composeThumbHtml(im, delAttr) {
+    if (im.kind === 'audio') {
+      return '<div class="thumb is-audio">' +
+        '<span>🎵 ' + esc(im.name || '现场录音') + '</span>' +
+        '<button class="thumb-del" ' + delAttr + '="' + im.id + '" aria-label="移除">×</button></div>';
+    }
     var media = im.kind === 'video'
       ? '<video src="' + im.url + '#t=0.1" muted playsinline preload="metadata"></video><i class="thumb-play"></i>'
       : '<img src="' + im.url + '" alt="待上传">';
@@ -2451,23 +2635,24 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var target = isTask ? 'taskImages' : 'composeImages';
     var render = isTask ? renderTaskImages : renderComposeImages;
 
-    var list = Array.prototype.slice.call(files).filter(function (f) { return /^(image|video)\//.test(f.type); });
-    if (!list.length) { toast('只能添加照片或视频'); return; }
+    var list = Array.prototype.slice.call(files).filter(function (f) { return /^(image|video|audio)\//.test(f.type); });
+    if (!list.length) { toast('仅支持照片、视频或音频文件'); return; }
 
     var skipped = 0;
     list = list.filter(function (f) {
       if (f.size <= MAX_FILE_MB * 1048576) return true;
       skipped++; return false;
     });
-    if (!list.length) { toast('文件超过 ' + MAX_FILE_MB + 'MB，跳过'); return; }
+    if (!list.length) { toast('文件超过 ' + MAX_FILE_MB + 'MB，已跳过'); return; }
 
     var done = 0, okCount = 0;
     list.forEach(function (f) {
-      var isVideo = /^video\//.test(f.type);
-      var task = isVideo ? Promise.resolve(f) : compressImage(f);
+      var kind = detectMediaKind(f.type);
+      var task = (kind === 'image') ? compressImage(f) : Promise.resolve(f);
       task.then(function (blob) {
         state[target].push({
-          id: uuid(), blob: blob, kind: isVideo ? 'video' : 'image',
+          id: uuid(), blob: blob, kind: kind,
+          name: f.name || (kind === 'audio' ? '现场录音' : ''),
           mime: blob.type || f.type, url: URL.createObjectURL(blob)
         });
         okCount++;
@@ -2483,7 +2668,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
   function saveCompose() {
     var text = el.composeText.value.trim();
-    if (!text && state.composeImages.length === 0) { toast('写点什么，或加张照片'); return; }
+    if (!text && state.composeImages.length === 0) { toast('写点什么，或添加附件'); return; }
     if (!state.composePlaces.length) {
       el.placeBlock.classList.add('is-warn');
       toast('请先选择地点（可多选）');
@@ -2520,7 +2705,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       rec.updatedAt = Date.now();
 
       Promise.all(state.composeImages.map(function (im) {
-        return DB.putImage({ id: im.id, recordId: rec.id, blob: im.blob, kind: im.kind || 'image', mime: im.mime || '', createdAt: Date.now() });
+        return DB.putImage({
+          id: im.id, recordId: rec.id, blob: im.blob,
+          kind: im.kind || 'image', name: im.name || '', mime: im.mime || '', createdAt: Date.now()
+        });
       })).then(function () {
         state.composeImages.forEach(function (im) { if (rec.imageIds.indexOf(im.id) === -1) rec.imageIds.push(im.id); });
         return DB.putRecord(rec);
@@ -2554,7 +2742,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     Promise.all(state.composeImages.map(function (im) {
       newRec.imageIds.push(im.id);
-      return DB.putImage({ id: im.id, recordId: newRec.id, blob: im.blob, kind: im.kind || 'image', mime: im.mime || '', createdAt: now });
+      return DB.putImage({
+        id: im.id, recordId: newRec.id, blob: im.blob,
+        kind: im.kind || 'image', name: im.name || '', mime: im.mime || '', createdAt: now
+      });
     })).then(function () {
       return DB.putRecord(newRec);
     }).then(function () {
@@ -2588,6 +2779,17 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
   }
 
+  function renderAttachmentsHtml(ids) {
+    if (!ids || !ids.length) return '';
+    var visualThumbs = ids.map(function (id) {
+      return '<div class="thumb" data-img="' + id + '"></div>';
+    }).join('');
+    var audioPlayers = ids.map(function (id) {
+      return '<div class="audio-pill" data-audio="' + id + '"></div>';
+    }).join('');
+    return '<div class="rec-imgs">' + visualThumbs + '</div><div class="rec-audios">' + audioPlayers + '</div>';
+  }
+
   function renderRecords() {
     var list = filteredRecords();
     if (!list.length) {
@@ -2612,7 +2814,6 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             ? '<span class="rec-flag done">已办结</span>'
             : '<span class="rec-flag todo">待办' + (r.due ? ' · ' + DT.cnDate(r.due) : '') + '</span>';
         }
-        var imgs = (r.imageIds || []).map(function (id) { return '<div class="thumb" data-img="' + id + '"></div>'; }).join('');
         var updCount = (r.updates && r.updates.length) || 0;
         var longText = !!r.text && (r.text.length > 140 || (r.text.split('\n').length - 1) >= 5);
         var labels = Parser.placeLabels(r);
@@ -2631,7 +2832,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           (r.text ? '<div class="rec-text' + (longText ? ' is-clamped' : '') + '">' + esc(r.text) + '</div>' : '') +
           (longText ? '<button class="rec-expand" data-act="expand">展开全文</button>' : '') +
           placeHtml +
-          (imgs ? '<div class="rec-imgs">' + imgs + '</div>' : '') +
+          renderAttachmentsHtml(r.imageIds) +
           '<div class="rec-actions">' +
           '<button data-act="edit">编辑</button>' +
           '<button data-act="add">补充进展</button>' +
@@ -2687,7 +2888,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       }
       return '<div class="todo-item" data-id="' + r.id + '">' +
         '<button class="tick" data-act="tick" aria-label="完成"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"></path></svg></button>' +
-        '<div class="todo-main"><div class="todo-text">' + esc(r.text || '（仅照片）') + '</div><div class="todo-meta">' + meta.join('<span>·</span>') + '</div></div></div>';
+        '<div class="todo-main"><div class="todo-text">' + esc(r.text || '（仅附件）') + '</div><div class="todo-meta">' + meta.join('<span>·</span>') + '</div></div></div>';
     }
 
     var html = '';
@@ -2702,7 +2903,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     if (doneList.length) {
       html += '<div class="todo-group-title" style="margin-top:24px">最近办结</div>' + doneList.map(function (r) {
-        return '<div class="todo-item done" data-id="' + r.id + '"><button class="tick" data-act="tick" aria-label="撤销"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"></path></svg></button><div class="todo-main"><div class="todo-text">' + esc(r.text || '（仅照片）') + '</div></div></div>';
+        return '<div class="todo-item done" data-id="' + r.id + '"><button class="tick" data-act="tick" aria-label="撤销"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"></path></svg></button><div class="todo-main"><div class="todo-text">' + esc(r.text || '（仅附件）') + '</div></div></div>';
       }).join('');
     }
     el.todoBody.innerHTML = html;
@@ -2735,7 +2936,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     autoGrow();
     switchView('record');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    toast('编辑中，图片与进展记录保持不变');
+    toast('编辑中，附件与进展记录保持不变');
   }
 
   function openTask(id) {
@@ -2771,7 +2972,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       meta.push('<span class="rec-flag done">' + DT.cnDate(rec.date || DT.todayISO()) + ' 已办结</span>');
     }
     el.taskHead.innerHTML =
-      '<div class="task-head-text">' + esc(rec.text || '（仅照片）') + '</div>' +
+      '<div class="task-head-text">' + esc(rec.text || '（仅附件）') + '</div>' +
       '<div class="task-head-meta">' + meta.join('') + '</div>' +
       '<div class="task-head-ops">' +
       '<button class="chip-btn" data-tact="toggle">' + (rec.isTodo ? (rec.done ? '恢复未完成' : '标记办结') : '转为待办') + '</button>' +
@@ -2785,11 +2986,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     (rec.updates || []).forEach(function (u) { items.push(u); });
 
     el.taskTimeline.innerHTML = items.map(function (it, i) {
-      var imgs = (it.imageIds || []).map(function (id) { return '<div class="thumb" data-img="' + id + '"></div>'; }).join('');
       return '<div class="tl-item">' +
         '<div class="tl-time">' + (it.first ? '建立 · ' : '第 ' + i + ' 次补充 · ') + DT.cnDate(it.date || DT.toISO(new Date(it.at))) + ' ' + hhmm(it.at) + '</div>' +
         (it.text ? '<div class="tl-text">' + esc(it.text) + '</div>' : '') +
-        (imgs ? '<div class="tl-imgs">' + imgs + '</div>' : '') +
+        renderAttachmentsHtml(it.imageIds) +
         (it.id ? '<button class="tl-del" data-delup="' + it.id + '">删除这条补充</button>' : '') +
         '</div>';
     }).join('');
@@ -2805,7 +3005,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var rec = recById(state.taskId);
     if (!rec) return;
     var text = el.taskAddText.value.trim();
-    if (!text && !state.taskImages.length) { toast('写点进展，或加张照片'); return; }
+    if (!text && !state.taskImages.length) { toast('写点进展，或添加附件'); return; }
 
     var now = Date.now();
     var entry = { id: uuid(), at: now, date: state.taskDate, text: text, imageIds: [] };
@@ -2813,7 +3013,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     Promise.all(state.taskImages.map(function (im) {
       entry.imageIds.push(im.id);
-      return DB.putImage({ id: im.id, recordId: rec.id, blob: im.blob, kind: im.kind || 'image', mime: im.mime || '', createdAt: now });
+      return DB.putImage({
+        id: im.id, recordId: rec.id, blob: im.blob,
+        kind: im.kind || 'image', name: im.name || '', mime: im.mime || '', createdAt: now
+      });
     })).then(function () {
       rec.updates = rec.updates || [];
       rec.updates.push(entry);
@@ -2884,7 +3087,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var ids = incPhotos ? (it.imageIds || []) : [];
       return Promise.all(ids.map(function (id) {
         return DB.getImage(id).then(function (im) {
-          if (!im || !im.blob || im.kind === 'video') return null;
+          if (!im || !im.blob || im.kind !== 'image') return null;
           return blobToDataURL(im.blob);
         });
       })).then(function (urls) {
@@ -2911,7 +3114,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return blobToDataURL(im.blob).then(function (d) {
           return {
             id: im.id, recordId: im.recordId, createdAt: im.createdAt,
-            kind: im.kind || (/^video\//.test((im.blob && im.blob.type) || '') ? 'video' : 'image'),
+            kind: detectMediaKind(im.mime || im.blob.type, im.kind),
+            name: im.name || '',
             dataUrl: d
           };
         });
@@ -2919,7 +3123,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }).then(function (images) {
       var payload = {
         app: 'community-work-log',
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         categories: state.categories,
         records: state.records,
@@ -2952,7 +3156,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
               id: im.id,
               recordId: im.recordId,
               blob: backBlob,
-              kind: im.kind || (/^video\//.test((backBlob && backBlob.type) || '') ? 'video' : 'image'),
+              kind: detectMediaKind(backBlob && backBlob.type, im.kind),
+              name: im.name || '',
               mime: (backBlob && backBlob.type) || '',
               createdAt: im.createdAt || Date.now()
             }).then(function () { addedImg++; });
@@ -2967,7 +3172,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           data.categories.forEach(function (c) { if (state.categories.indexOf(c) === -1) state.categories.push(c); });
           saveCategories();
         }
-        toast('已导入 ' + newRecs.length + ' 条记录、' + addedImg + ' 张照片');
+        toast('已导入 ' + newRecs.length + ' 条记录、' + addedImg + ' 个附件');
         return refreshAll();
       });
     };
@@ -2987,16 +3192,16 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     if (!el.cloudBox) return;
     if (!st.connected) {
       el.cloudBox.innerHTML =
-        '<div class="cloud-who"><b>未连接 Google Drive</b><span class="cloud-tag off">仅当前浏览器</span></div>' +
-        '<p class="cloud-meta">当前记录已实时保存在本浏览器中，即刻可用。如需跨设备同步到你的 Google 网盘（<code>00_待办系统云端库</code>），请点击下方连接。</p>' +
+        '<div class="cloud-who"><b>' + (st.userEmail ? esc(st.userEmail) : '未连接 Google Drive') + '</b><span class="cloud-tag off">点击授权连接</span></div>' +
+        '<p class="cloud-meta">连接后，所有记录与照片、视频、音频都会自动备份至 Google Drive 的 <code>00_待办系统云端库</code>，刷新页面会自动保持连接。</p>' +
         (st.error ? '<p class="cloud-meta" style="color:var(--danger)">' + esc(st.error) + '</p>' : '') +
         '<div class="cloud-actions"><button class="btn-primary" id="btnGDriveConnect" style="padding:7px 16px;font-size:13.5px;">连接 Google 网盘</button></div>';
     } else {
       el.cloudBox.innerHTML =
-        '<div class="cloud-who"><b>' + esc(st.userName || 'Google 账号') + '</b><span class="cloud-tag">' + (st.syncing ? '同步中…' : '已连接') + '</span></div>' +
+        '<div class="cloud-who"><b>' + esc(st.userName || 'Google 账号') + '</b><span class="cloud-tag">' + (st.syncing ? '同步中…' : '已连接 · 自动保持') + '</span></div>' +
         '<div class="cloud-meta">' +
         (st.userEmail ? esc(st.userEmail) + '<br>' : '') +
-        '网盘路径：<code>00_待办系统云端库/records.json</code>' +
+        '网盘路径：<code>00_待办系统云端库/records.json</code> & <code>media/</code>' +
         (st.lastSyncAt ? '<br>上次同步：' + hhmm(st.lastSyncAt) : '') +
         '</div>' +
         (st.error ? '<p class="cloud-meta" style="color:var(--danger)">' + esc(st.error) + '</p>' : '') +
@@ -3056,11 +3261,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     DB.usage().then(function (est) {
       if (!est || !est.usage) { el.storageInfo.textContent = '当前共 ' + state.records.length + ' 条记录'; return; }
       var mb = (est.usage / 1048576).toFixed(1);
-      el.storageInfo.textContent = '当前共 ' + state.records.length + ' 条记录，占用约 ' + mb + ' MB';
+      el.storageInfo.textContent = '当前共 ' + state.records.length + ' 条记录，本地缓存约 ' + mb + ' MB';
     });
   }
 
-  function refreshAll() {
+  function reloadLocalViews() {
     return DB.allRecords().then(function (list) {
       state.records = list;
       urlCache.clear();
@@ -3069,14 +3274,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       renderReport();
       updateHeader();
       updateStorageInfo();
+    });
+  }
+
+  function refreshAll() {
+    return reloadLocalViews().then(function () {
       if (GDrive.status().connected) {
-        GDrive.syncNow().then(function () {
-          return DB.allRecords().then(function (updated) {
-            state.records = updated;
-            renderRecords();
-            renderTodo();
-            renderReport();
-          });
+        return GDrive.syncNow().then(function () {
+          return reloadLocalViews();
         });
       }
     });
@@ -3154,6 +3359,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.filterCat.addEventListener('change', function (e) { state.filterCat = e.target.value; renderRecords(); });
 
     el.recordList.addEventListener('click', function (e) {
+      if (e.target.closest('audio')) return;
       var thumb = e.target.closest('[data-img]');
       if (thumb && !e.target.closest('[data-act]')) { openLightbox(thumb.getAttribute('data-img')); return; }
 
@@ -3186,7 +3392,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return;
       }
       if (act === 'del') {
-        askConfirm('删除这条记录？照片也会一起删除。', '删除确认').then(function (ok) {
+        askConfirm('删除这条记录？关联的附件也会一起删除。', '删除确认').then(function (ok) {
           if (!ok) return;
           DB.deleteRecord(rid).then(function () { refreshAll(); toast('已删除'); });
         });
@@ -3279,6 +3485,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
 
     el.taskTimeline.addEventListener('click', function (e) {
+      if (e.target.closest('audio')) return;
       var del = e.target.closest('[data-delup]');
       if (del) {
         var eid = del.getAttribute('data-delup');
@@ -3296,7 +3503,6 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (thumb) openLightbox(thumb.getAttribute('data-img'));
     });
 
-    /* 顶部云盘快捷按钮与设置面板 */
     function openSettingsSheet() {
       el.settingsMask.hidden = false;
       el.settingsSheet.hidden = false;
@@ -3310,7 +3516,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.btnSync.addEventListener('click', function () {
       if (GDrive.status().connected) {
         toast('正在与 Google Drive 同步…');
-        GDrive.syncNow().then(function () { refreshAll(); toast('同步完成'); });
+        GDrive.syncNow().then(function () { reloadLocalViews(); toast('同步完成'); });
       } else {
         openSettingsSheet();
       }
@@ -3323,14 +3529,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.cloudBox.addEventListener('click', function (e) {
       if (e.target.closest('#btnGDriveConnect')) {
         GDrive.connect().then(function () {
-          refreshAll();
+          reloadLocalViews();
           toast('已连接 Google Drive：00_待办系统云端库');
         }).catch(function (err) {
           toast(err.message);
         });
       }
       if (e.target.closest('#btnGDriveSync')) {
-        GDrive.syncNow().then(function () { refreshAll(); toast('已与 Google Drive 同步'); });
+        GDrive.syncNow().then(function () { reloadLocalViews(); toast('已与 Google Drive 同步'); });
       }
       if (e.target.closest('#btnGDriveDisconnect')) {
         GDrive.disconnect();
@@ -3376,9 +3582,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
 
     el.btnClearAll.addEventListener('click', function () {
-      askConfirm('确定清空当前浏览器里的全部数据？\n（若已同步至 Google Drive，网盘里的文件不会被删除）', '清空确认').then(function (ok) {
+      askConfirm('确定清空当前浏览器里的本地缓存？\n（已同步至 Google Drive 网盘的文件不会被删除，重新同步即可拉回）', '清空缓存确认').then(function (ok) {
         if (!ok) return;
-        DB.clearAll().then(function () { refreshAll(); toast('已清空'); });
+        DB.clearAll().then(function () { reloadLocalViews(); toast('已清空本地缓存'); });
       });
     });
 
@@ -3390,7 +3596,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
 
     el.lightbox.addEventListener('click', function (e) {
-      if (!e.target.closest('.lightbox-media video')) closeLightbox();
+      if (!e.target.closest('.lightbox-media video, .lightbox-media audio')) closeLightbox();
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && GDrive.status().wasConnected && !GDrive.status().connected) {
+        GDrive.silentRefresh().then(function () { reloadLocalViews(); }).catch(function () {});
+      }
     });
 
     window.addEventListener('scroll', function () {
@@ -3439,8 +3651,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     updatePlaceUI();
     updateComposeDate();
     updateTodoUI();
-    renderCloudUI();
-    refreshAll();
+    reloadLocalViews().then(function () {
+      GDrive.autoInit();
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
