@@ -366,8 +366,7 @@
     <span id="syncStatus" class="status-pill">未连接云端</span>
   </div>
   <div class="header-actions">
-    <button id="btnInbox" onclick="processInbox()" disabled title="扫描 00_待办系统云端库/inbox 中的 AI 投递文件并合并">📥 自动收件</button>
-    <button id="btnSync" onclick="syncWithDrive()" disabled>🔄 立即同步</button>
+    <button id="btnSync" onclick="syncWithDrive()" disabled title="同步云端主数据并自动接收合并 inbox 中的新待办">🔄 立即同步</button>
     <button id="btnAuth" class="primary" onclick="handleAuthClick()">☁️ 连接 Google Drive</button>
     <button onclick="toggleConfig()">⚙️ 设置</button>
   </div>
@@ -599,7 +598,6 @@
     setStatus("已连接云端", "connected");
     document.getElementById("btnAuth").textContent = "✅ 已连接";
     document.getElementById("btnSync").disabled = false;
-    document.getElementById("btnInbox").disabled = false;
     await syncWithDrive();
   }
 
@@ -743,30 +741,14 @@ ${JSON.stringify(jsonObj, null, 2)}
       renderRecords();
       setStatus("云端已同步", "connected");
       if (mergedCount > 0) {
-        showToast(`📥 自动收件完成：已合并 ${mergedCount} 条新指令`);
+        showToast(`✅ 同步完成，并自动接收合并了 ${mergedCount} 条新指令`);
+      } else {
+        showToast("✅ 云端数据已同步");
       }
     } catch (err) {
       console.error(err);
       setStatus("同步异常", "error");
       showToast(err.message);
-    }
-  }
-
-  async function processInbox() {
-    if (!folderIds.inbox) return showToast("请先连接 Google Drive");
-    setStatus("正在扫描收件箱...", "syncing");
-    try {
-      const count = await processInboxInternal();
-      setStatus("云端已同步", "connected");
-      if (count > 0) {
-        renderRecords();
-        showToast(`📥 成功接收并合并 ${count} 个收件箱文件`);
-      } else {
-        showToast("📭 收件箱为空，暂无新待办");
-      }
-    } catch (e) {
-      setStatus("收件失败", "error");
-      showToast(e.message);
     }
   }
 
