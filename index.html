@@ -1974,6 +1974,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var lastInboxCount = 0;
     var lastError = '';
     var refreshTimer = null;
+    var refreshPromise = null;
+
+    function wasConnected() {
+      try { return localStorage.getItem(CONNECTED_KEY) === 'true'; } catch (e) { return false; }
+    }
 
     function getClientId() {
       try {
@@ -2022,21 +2027,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     function scheduleSilentRefresh() {
       if (refreshTimer) clearTimeout(refreshTimer);
+      if (!wasConnected()) return;
+      var leadMs = 5 * 60 * 1000;
+      var delay = expiresAt > 0 ? Math.max(10000, expiresAt - Date.now() - leadMs) : (45 * 60 * 1000);
       refreshTimer = setTimeout(function () {
-        try {
-          if (localStorage.getItem(CONNECTED_KEY) === 'true') {
-            silentRefresh().catch(function () {});
-          }
-        } catch (e) {}
-      }, 45 * 60 * 1000);
+        if (wasConnected()) {
+          refreshTokenOnly().catch(function () {});
+        }
+      }, delay);
     }
 
     function status() {
-      var wasConn = false;
-      try { wasConn = localStorage.getItem(CONNECTED_KEY) === 'true'; } catch (e) {}
       return {
         connected: !!(token && expiresAt > Date.now()),
-        wasConnected: wasConn,
+        wasConnected: wasConnected(),
+        expiresAt: expiresAt,
         userName: userName,
         userEmail: userEmail,
         syncing: syncing,
@@ -2084,9 +2089,29 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       });
     }
 
-    function silentRefresh() {
-      return requestToken('').then(function () {
+    function refreshTokenOnly() {
+      if (refreshPromise) return refreshPromise;
+      refreshPromise = requestToken('').then(function (newToken) {
         renderCloudUI();
+        return newToken;
+      }).finally(function () {
+        refreshPromise = null;
+      });
+      return refreshPromise;
+    }
+
+    function ensureValidToken() {
+      if (token && expiresAt > Date.now() + 120000) {
+        return Promise.resolve(token);
+      }
+      if (wasConnected()) {
+        return refreshTokenOnly();
+      }
+      return Promise.reject(new Error('尚未连接 Google Drive'));
+    }
+
+    function silentRefresh() {
+      return refreshTokenOnly().then(function () {
         return syncNow();
       });
     }
@@ -2101,7 +2126,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (token && window.google && window.google.accounts && window.google.accounts.oauth2) {
         try { window.google.accounts.oauth2.revoke(token, function () {}); } catch (e) {}
       }
-      token = null; expiresAt = 0;
+      token = null; expiresAt = 0; refreshPromise = null;
       rootFolderId = null; mediaFolderId = null; inboxFolderId = null; recordsFileId = null;
       lastError = '';
       if (refreshTimer) clearTimeout(refreshTimer);
@@ -2112,24 +2137,25 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       } catch (e) {}
     }
 
-    function apiFetch(url, opts) {
-      if (!token) return Promise.reject(new Error('尚未连接 Google Drive'));
-      opts = opts || {};
-      opts.headers = Object.assign({}, opts.headers || {}, { 'Authorization': 'Bearer ' + token });
-      return fetch(url, opts).then(function (res) {
-        if (res.status === 401) {
-          token = null;
-          return silentRefresh().then(function () {
-            opts.headers['Authorization'] = 'Bearer ' + token;
-            return fetch(url, opts);
-          });
-        }
-        if (!res.ok) {
-          return res.text().then(function () {
-            throw new Error('Drive API 错误 (' + res.status + ')');
-          });
-        }
-        return res;
+    function apiFetch(url, opts, _retried) {
+      return ensureValidToken().then(function (activeToken) {
+        opts = opts || {};
+        opts.headers = Object.assign({}, opts.headers || {}, { 'Authorization': 'Bearer ' + activeToken });
+        return fetch(url, opts).then(function (res) {
+          if (res.status === 401 && !_retried && wasConnected()) {
+            token = null;
+            expiresAt = 0;
+            return refreshTokenOnly().then(function () {
+              return apiFetch(url, opts, true);
+            });
+          }
+          if (!res.ok) {
+            return res.text().then(function () {
+              throw new Error('Drive API 错误 (' + res.status + ')');
+            });
+          }
+          return res;
+        });
       });
     }
 
@@ -2241,24 +2267,42 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
                   items.forEach(function (item) {
                     if (!item || typeof item !== 'object') return;
-                    if (item.action === 'append_update' && item.targetRecordId && item.update) {
+                    var isTargetAction = (item.action === 'append_update' || item.action === 'mark_done' || item.action === 'complete' || item.action === 'update_status');
+                    if (isTargetAction && item.targetRecordId) {
                       var target = recordMap.get(item.targetRecordId);
                       if (target && !target.deleted) {
                         var now = Date.now();
-                        var upd = {
-                          id: item.update.id || uuid(),
-                          at: item.update.at || now,
-                          date: item.update.date || DT.todayISO(),
-                          text: item.update.text || '',
-                          imageIds: Array.isArray(item.update.imageIds) ? item.update.imageIds.slice() : []
-                        };
-                        target.updates = Array.isArray(target.updates) ? target.updates : [];
-                        var existsUpd = target.updates.some(function (u) { return u.id === upd.id; });
-                        if (!existsUpd) target.updates.push(upd);
-                        if (upd.imageIds.length) {
-                          upd.imageIds.forEach(function (mid) {
+                        if (item.update && typeof item.update === 'object') {
+                          var upd = {
+                            id: item.update.id || uuid(),
+                            at: item.update.at || now,
+                            date: item.update.date || DT.todayISO(),
+                            text: item.update.text || '',
+                            imageIds: Array.isArray(item.update.imageIds) ? item.update.imageIds.slice() : []
+                          };
+                          target.updates = Array.isArray(target.updates) ? target.updates : [];
+                          var existsUpd = target.updates.some(function (u) { return u.id === upd.id; });
+                          if (!existsUpd) target.updates.push(upd);
+                          if (upd.imageIds.length) {
+                            upd.imageIds.forEach(function (mid) {
+                              if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
+                            });
+                          }
+                        }
+                        if (Array.isArray(item.imageIds) && item.imageIds.length) {
+                          target.imageIds = Array.isArray(target.imageIds) ? target.imageIds : [];
+                          item.imageIds.forEach(function (mid) {
+                            if (target.imageIds.indexOf(mid) === -1) target.imageIds.push(mid);
                             if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
                           });
+                        }
+                        if (item.action === 'mark_done' || item.action === 'complete' || item.done === true || item.markDone === true) {
+                          target.isTodo = true;
+                          target.done = true;
+                          target.doneAt = item.doneAt || now;
+                        } else if (item.done === false) {
+                          target.done = false;
+                          target.doneAt = 0;
                         }
                         target.updatedAt = Math.max(target.updatedAt || 0, now);
                         target.clientUpdatedAt = now;
@@ -2324,14 +2368,15 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }
 
     function syncNow() {
-      if (!token) return Promise.resolve(status());
+      if (!token && !wasConnected()) return Promise.resolve(status());
       if (syncing) return Promise.resolve(status());
       syncing = true;
       lastError = '';
       lastInboxCount = 0;
       renderCloudUI();
 
-      return fetchProfile()
+      return ensureValidToken()
+        .then(function () { return fetchProfile(); })
         .then(function () { return ensureFolder(FOLDER_NAME, null); })
         .then(function (rid) {
           rootFolderId = rid;
@@ -3362,11 +3407,17 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }
     if (!el.cloudBox) return;
     if (!st.connected) {
+      var tagHtml = st.wasConnected
+        ? '<span class="cloud-tag warn">令牌待续期</span>'
+        : '<span class="cloud-tag off">点击授权连接</span>';
+      var extraBtn = st.wasConnected
+        ? '<button class="chip-btn" id="btnGDriveSync"' + (st.syncing ? ' disabled' : '') + '>无感续期并同步</button>'
+        : '';
       el.cloudBox.innerHTML =
-        '<div class="cloud-who"><b>' + (st.userEmail ? esc(st.userEmail) : '未连接 Google Drive') + '</b><span class="cloud-tag off">点击授权连接</span></div>' +
-        '<p class="cloud-meta">连接后，所有记录与照片、视频、音频都会自动备份至 Google Drive 的 <code>00_待办系统云端库</code>，刷新页面会自动保持连接。</p>' +
+        '<div class="cloud-who"><b>' + esc(st.userName || st.userEmail || '未连接 Google Drive') + '</b>' + tagHtml + '</div>' +
+        '<p class="cloud-meta">连接后，所有记录与照片、视频、音频都会自动备份至 Google Drive 的 <code>00_待办系统云端库</code>，到期前会自动无感续期。</p>' +
         (st.error ? '<p class="cloud-meta" style="color:var(--danger)">' + esc(st.error) + '</p>' : '') +
-        '<div class="cloud-actions"><button class="btn-primary" id="btnGDriveConnect" style="padding:7px 16px;font-size:13.5px;">连接 Google 网盘</button></div>';
+        '<div class="cloud-actions"><button class="btn-primary" id="btnGDriveConnect" style="padding:7px 16px;font-size:13.5px;">连接 Google 网盘</button>' + extraBtn + '</div>';
     } else {
       el.cloudBox.innerHTML =
         '<div class="cloud-who"><b>' + esc(st.userName || 'Google 账号') + '</b><span class="cloud-tag">' + (st.syncing ? '同步中…' : '已连接 · 自动保持') + '</span></div>' +
@@ -3450,7 +3501,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
   function refreshAll() {
     return reloadLocalViews().then(function () {
-      if (GDrive.status().connected) {
+      var st = GDrive.status();
+      if (st.connected || st.wasConnected) {
         return GDrive.syncNow().then(function () {
           return reloadLocalViews();
         });
@@ -3685,13 +3737,19 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }
 
     el.btnSync.addEventListener('click', function () {
-      if (GDrive.status().connected) {
+      var st = GDrive.status();
+      if (st.connected || st.wasConnected) {
         toast('正在同步并检查收件箱…');
-        GDrive.syncNow().then(function (st) {
+        GDrive.syncNow().then(function (res) {
           reloadLocalViews();
-          if (st && st.error) toast('同步异常：' + st.error);
-          else if (st && st.lastInboxCount > 0) toast('同步完成，已自动收件 ' + st.lastInboxCount + ' 项');
-          else toast('同步完成');
+          if (res && res.error) {
+            toast('需要重新授权：' + res.error);
+            openSettingsSheet();
+          } else if (res && res.lastInboxCount > 0) {
+            toast('同步完成，已自动收件 ' + res.lastInboxCount + ' 项');
+          } else {
+            toast('同步完成');
+          }
         });
       } else {
         openSettingsSheet();
@@ -3781,11 +3839,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (!e.target.closest('.lightbox-media video, .lightbox-media audio')) closeLightbox();
     });
 
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && GDrive.status().wasConnected && !GDrive.status().connected) {
-        GDrive.silentRefresh().then(function () { reloadLocalViews(); }).catch(function () {});
+    function checkAutoResumeSync() {
+      var st = GDrive.status();
+      if (st.wasConnected && (!st.connected || st.expiresAt <= Date.now() + 300000)) {
+        GDrive.silentRefresh().then(function (res) {
+          reloadLocalViews();
+          if (res && res.lastInboxCount > 0) toast('同步完成，已自动收件 ' + res.lastInboxCount + ' 项');
+        }).catch(function () {});
       }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) checkAutoResumeSync();
     });
+
+    window.addEventListener('focus', checkAutoResumeSync);
 
     window.addEventListener('scroll', function () {
       document.querySelector('.app-header').classList.toggle('is-scrolled', window.scrollY > 6);
