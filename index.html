@@ -230,6 +230,37 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   font-size: 12.5px;
   cursor: pointer;
 }
+.thumb.is-pending {
+  width: auto;
+  min-width: 168px;
+  max-width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--warn-soft);
+  border: 1px dashed rgba(168, 98, 11, .35);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+.thumb-meta {
+  font-size: 11px;
+  opacity: .72;
+  white-space: nowrap;
+}
+.thumb-badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(15, 22, 18, .62);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.35;
+  pointer-events: none;
+}
 .audio-pill {
   display: flex;
   align-items: center;
@@ -1263,7 +1294,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       <label class="chip-btn as-label">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M3.5 17l4.6-4.2 3.6 3.2 3-2.4 3.8 3.4"></path></svg>
         照片/视频/音频
-        <input type="file" id="fileInput" accept="image/*,video/*,audio/*" multiple hidden>
+        <input type="file" id="fileInput" accept="image/*,video/*,audio/*,.m4a,.aac,.wav,.mp3,.ogg,.opus,.flac,.amr,.3gp,.caf" multiple hidden>
       </label>
       <div class="spacer"></div>
       <button type="button" class="chip-btn" id="btnCancelEdit" hidden>取消</button>
@@ -1375,9 +1406,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       <h3>多媒体保存设置</h3>
       <p class="hint">照片、视频、现场录音均可上传并同步到 Google Drive 网盘（单个文件上限 500MB）。</p>
       <div class="btn-row">
-        <button class="chip-btn" id="btnQuality">照片画质：省空间</button>
+        <button class="chip-btn" id="btnQuality">媒体画质：省空间（自动压缩）</button>
       </div>
-      <p class="hint" id="qualityHint">省空间：照片长边压缩到 1600 像素，占用约为原图的十分之一；视频和音频始终按原文件保存。</p>
+      <p class="hint" id="qualityHint">省空间（推荐）：上传录音自动转为 MP3（语音 64kbps）；照片自动压缩至长边 1440 像素；视频自动硬件加速压缩至 720p MP4（若压缩后体积未减小则自动保留原文件）。</p>
     </div>
 
     <div class="group">
@@ -1440,7 +1471,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       <label class="chip-btn as-label">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M3.5 17l4.6-4.2 3.6 3.2 3-2.4 3.8 3.4"></path></svg>
         照片/视频/音频
-        <input type="file" id="taskFileInput" accept="image/*,video/*,audio/*" multiple hidden>
+        <input type="file" id="taskFileInput" accept="image/*,video/*,audio/*,.m4a,.aac,.wav,.mp3,.ogg,.opus,.flac,.amr,.3gp,.caf" multiple hidden>
       </label>
       <span class="add-count" id="taskAddCount"></span>
       <div class="spacer"></div>
@@ -2715,7 +2746,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
                   }
                   upChain = upChain.then(function () {
                     var mime = im.mime || im.blob.type || 'application/octet-stream';
-                    var ext = (mime.split('/')[1] || 'bin').split(';')[0].replace('jpeg', 'jpg').replace('mpeg', 'mp3');
+                    var ext = (mime.split('/')[1] || 'bin').split(';')[0]
+                      .replace('jpeg', 'jpg')
+                      .replace('mpeg', 'mp3')
+                      .replace('quicktime', 'mov')
+                      .replace('x-m4a', 'm4a')
+                      .replace('x-wav', 'wav')
+                      .replace('x-matroska', 'mkv');
                     return uploadMultipart(null, im.id + '.' + ext, mediaFolderId, mime, im.blob)
                       .then(function (f) {
                         im.driveFileId = f.id;
@@ -2825,14 +2862,28 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   var DEFAULT_CATS = ['走访入户', '矛盾调解', '宣传动员', '台账材料', '会议培训', '应急处置', '楼道清理', '12345工单', '其他'];
   var CAT_KEY = 'cwl.categories';
   var DEFAULT_PLACES = ['六里2栋', '六里3栋', '六里4栋', '街道', '其他'];
-  var MAX_SIDE = 1600;
-  var QUALITY = 0.85;
+  var MAX_SIDE = 1440;
+  var QUALITY = 0.78;
+  var VIDEO_MAX_SIDE = 1280;
+  var VIDEO_MAX_FPS = 30;
+  var VIDEO_TARGET_BPS = 1200000;
+  var VIDEO_AUDIO_BPS = 96000;
   var MAX_FILE_MB = 500;
   var PHOTO_KEY = 'cwl.originalPhoto';
+  var LAME_CDN_URLS = [
+    'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js'
+  ];
+  var MEDIABUNNY_CDN_URLS = [
+    'https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/dist/bundles/mediabunny.min.mjs',
+    'https://unpkg.com/mediabunny@1.66.7/dist/bundles/mediabunny.min.mjs'
+  ];
 
   var el = {};
   var urlCache = new Map();
   var toastTimer = null;
+  var lameMainPromise = null;
+  var mediabunnyPromise = null;
 
   var state = {
     records: [],
@@ -2842,6 +2893,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     composeCat: null,
     composePlaces: [],
     composeImages: [],
+    composePending: [],
+    composeMediaSeq: 0,
     todoOn: false,
     editingId: null,
     period: 'day',
@@ -2852,6 +2905,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     reportData: null,
     taskId: null,
     taskImages: [],
+    taskPending: [],
+    taskMediaSeq: 0,
     taskDate: DT.todayISO(),
     originalPhoto: false,
     shareId: null,
@@ -2864,7 +2919,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     t.textContent = msg;
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 2200);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2400);
   }
 
   function loadCategories() {
@@ -2885,15 +2940,65 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     try { state.originalPhoto = localStorage.getItem(PHOTO_KEY) === '1'; } catch (e) { state.originalPhoto = false; }
   }
 
-  function compressImage(file) {
-    if (state.originalPhoto) return Promise.resolve(file);
-    return new Promise(function (resolve, reject) {
+  var EXT_MIME_MAP = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+    gif: 'image/gif', bmp: 'image/bmp', heic: 'image/heic', heif: 'image/heif', avif: 'image/avif',
+    mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+    mkv: 'video/x-matroska', avi: 'video/x-msvideo', '3gp': 'video/3gpp',
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
+    ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac',
+    amr: 'audio/amr', caf: 'audio/x-caf', wma: 'audio/x-ms-wma', '3ga': 'audio/3gpp'
+  };
+
+  var EXPLICIT_AUDIO_EXT = {
+    mp3: 1, m4a: 1, aac: 1, wav: 1, ogg: 1, oga: 1, opus: 1, flac: 1, amr: 1, caf: 1, wma: 1, '3ga': 1
+  };
+
+  function inferFileMime(file) {
+    if (!file) return '';
+    var name = String(file.name || '').trim();
+    var dot = name.lastIndexOf('.');
+    var ext = dot > -1 ? name.slice(dot + 1).toLowerCase() : '';
+    if (ext && EXPLICIT_AUDIO_EXT[ext]) {
+      return EXT_MIME_MAP[ext];
+    }
+    var raw = String(file.type || '').trim().toLowerCase();
+    if (/^(image|video|audio)\//.test(raw)) return raw;
+    return (ext && EXT_MIME_MAP[ext]) ? EXT_MIME_MAP[ext] : '';
+  }
+
+  function replaceFileExt(name, fallbackBase, newExt) {
+    var base = String(name || '').trim();
+    if (!base) return fallbackBase + '.' + newExt;
+    var dot = base.lastIndexOf('.');
+    var stem = dot > 0 ? base.slice(0, dot) : base;
+    return stem + '.' + newExt;
+  }
+
+  function fmtBytes(bytes) {
+    var b = Number(bytes) || 0;
+    if (b < 1024) return b + 'B';
+    if (b < 1048576) return Math.max(1, Math.round(b / 1024)) + 'KB';
+    return (b / 1048576).toFixed(1).replace(/\.0$/, '') + 'MB';
+  }
+
+  function compressImage(file, mime) {
+    var inMime = mime || inferFileMime(file) || 'image/jpeg';
+    if (state.originalPhoto || /^image\/gif$/i.test(inMime)) {
+      return Promise.resolve({
+        blob: file,
+        mime: inMime,
+        name: file.name || '照片.jpg',
+        savedBytes: 0
+      });
+    }
+    return new Promise(function (resolve) {
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
         try {
           var w = img.naturalWidth, h = img.naturalHeight;
-          var scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+          var scale = Math.min(1, MAX_SIDE / Math.max(w || 1, h || 1));
           var cw = Math.max(1, Math.round(w * scale));
           var ch = Math.max(1, Math.round(h * scale));
           var canvas = document.createElement('canvas');
@@ -2904,16 +3009,477 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           ctx.fillRect(0, 0, cw, ch);
           ctx.drawImage(img, 0, 0, cw, ch);
           canvas.toBlob(function (blob) {
+            canvas.width = 0;
+            canvas.height = 0;
             URL.revokeObjectURL(url);
-            resolve(blob || file);
+            if (!blob || blob.size >= file.size) {
+              resolve({
+                blob: file,
+                mime: inMime,
+                name: file.name || '照片.jpg',
+                savedBytes: 0
+              });
+              return;
+            }
+            resolve({
+              blob: blob,
+              mime: 'image/jpeg',
+              name: replaceFileExt(file.name, '照片', 'jpg'),
+              savedBytes: Math.max(0, file.size - blob.size)
+            });
           }, 'image/jpeg', QUALITY);
         } catch (err) {
           URL.revokeObjectURL(url);
-          reject(err);
+          resolve({
+            blob: file,
+            mime: inMime,
+            name: file.name || '照片.jpg',
+            savedBytes: 0
+          });
         }
       };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        resolve({
+          blob: file,
+          mime: inMime,
+          name: file.name || '照片.jpg',
+          savedBytes: 0
+        });
+      };
       img.src = url;
+    });
+  }
+
+  function floatTo16BitPCM(f32) {
+    var len = f32.length;
+    var out = new Int16Array(len);
+    for (var i = 0; i < len; i++) {
+      var s = f32[i];
+      out[i] = s < 0 ? (s <= -1 ? -32768 : Math.round(s * 32768)) : (s >= 1 ? 32767 : Math.round(s * 32767));
+    }
+    return out;
+  }
+
+  function loadScriptOnce(urls) {
+    var idx = 0;
+    function next() {
+      if (idx >= urls.length) return Promise.reject(new Error('脚本加载失败'));
+      var u = urls[idx++];
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = u;
+        s.async = true;
+        s.onload = function () { resolve(); };
+        s.onerror = function () { s.remove(); reject(new Error('load error')); };
+        document.head.appendChild(s);
+      }).catch(next);
+    }
+    return next();
+  }
+
+  function ensureLameMain() {
+    if (window.lamejs && window.lamejs.Mp3Encoder) return Promise.resolve(window.lamejs);
+    if (!lameMainPromise) {
+      lameMainPromise = loadScriptOnce(LAME_CDN_URLS).then(function () {
+        if (!window.lamejs || !window.lamejs.Mp3Encoder) throw new Error('MP3 编码器不可用');
+        return window.lamejs;
+      }).catch(function (err) {
+        lameMainPromise = null;
+        throw err;
+      });
+    }
+    return lameMainPromise;
+  }
+
+  function encodeMp3OnMainThread(left, right, channels, sampleRate, kbps, onProgress) {
+    return ensureLameMain().then(function (lame) {
+      return new Promise(function (resolve, reject) {
+        try {
+          var enc = new lame.Mp3Encoder(channels, sampleRate, kbps);
+          var block = 1152;
+          var total = left.length;
+          var pos = 0;
+          var chunks = [];
+          function step() {
+            try {
+              var sliceCount = 0;
+              while (pos < total && sliceCount < 48) {
+                var lSub = left.subarray(pos, pos + block);
+                var buf = (channels === 2 && right)
+                  ? enc.encodeBuffer(lSub, right.subarray(pos, pos + block))
+                  : enc.encodeBuffer(lSub);
+                if (buf && buf.length > 0) chunks.push(new Uint8Array(buf));
+                pos += block;
+                sliceCount++;
+              }
+              if (onProgress && total > 0) onProgress(Math.min(0.99, pos / total));
+              if (pos < total) {
+                setTimeout(step, 0);
+              } else {
+                var end = enc.flush();
+                if (end && end.length > 0) chunks.push(new Uint8Array(end));
+                resolve(new Blob(chunks, { type: 'audio/mpeg' }));
+              }
+            } catch (e) {
+              reject(e);
+            }
+          }
+          step();
+        } catch (err) {
+          reject(err);
+        }
+      });
+    });
+  }
+
+  function encodeMp3ViaWorker(left, right, channels, sampleRate, kbps, onProgress) {
+    if (typeof Worker !== 'function') {
+      return encodeMp3OnMainThread(left, right, channels, sampleRate, kbps, onProgress);
+    }
+    var workerSrc = [
+      'self.onmessage = function(e) {',
+      '  var d = e.data;',
+      '  try {',
+      '    if (!self.lamejs) {',
+      '      var ok = false;',
+      '      for (var u = 0; u < d.urls.length; u++) {',
+      '        try { importScripts(d.urls[u]); if (self.lamejs && self.lamejs.Mp3Encoder) { ok = true; break; } } catch (ie) {}',
+      '      }',
+      '      if (!ok) throw new Error("worker importScripts failed");',
+      '    }',
+      '    var ch = d.channels, sr = d.sampleRate, kbps = d.kbps;',
+      '    var left = d.left, right = d.right;',
+      '    var enc = new self.lamejs.Mp3Encoder(ch, sr, kbps);',
+      '    var block = 1152, chunks = [], total = left.length, lastPct = -1;',
+      '    for (var i = 0; i < total; i += block) {',
+      '      var lSub = left.subarray(i, i + block);',
+      '      var mp3buf = (ch === 2 && right) ? enc.encodeBuffer(lSub, right.subarray(i, i + block)) : enc.encodeBuffer(lSub);',
+      '      if (mp3buf && mp3buf.length > 0) chunks.push(new Uint8Array(mp3buf));',
+      '      var pct = Math.floor((i / Math.max(1, total)) * 100);',
+      '      if (pct >= lastPct + 8) { lastPct = pct; self.postMessage({ type: "progress", p: pct / 100 }); }',
+      '    }',
+      '    var end = enc.flush();',
+      '    if (end && end.length > 0) chunks.push(new Uint8Array(end));',
+      '    var size = 0; for (var j = 0; j < chunks.length; j++) size += chunks[j].byteLength;',
+      '    var out = new Uint8Array(size), off = 0;',
+      '    for (var k = 0; k < chunks.length; k++) { out.set(chunks[k], off); off += chunks[k].byteLength; }',
+      '    self.postMessage({ type: "done", buffer: out.buffer }, [out.buffer]);',
+      '  } catch (err) {',
+      '    self.postMessage({ type: "error", message: (err && err.message) || "encode failed" });',
+      '  }',
+      '};'
+    ].join('\n');
+
+    return new Promise(function (resolve, reject) {
+      var blobUrl = URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' }));
+      var worker;
+      function cleanup() {
+        URL.revokeObjectURL(blobUrl);
+        if (worker) { try { worker.terminate(); } catch (e) {} }
+      }
+      try {
+        worker = new Worker(blobUrl);
+      } catch (err) {
+        cleanup();
+        reject(err);
+        return;
+      }
+      worker.onmessage = function (ev) {
+        var msg = ev.data || {};
+        if (msg.type === 'progress') {
+          if (onProgress) onProgress(Math.min(0.99, Math.max(0, msg.p || 0)));
+        } else if (msg.type === 'done') {
+          cleanup();
+          resolve(new Blob([msg.buffer], { type: 'audio/mpeg' }));
+        } else if (msg.type === 'error') {
+          cleanup();
+          reject(new Error(msg.message || 'MP3 worker failed'));
+        }
+      };
+      worker.onerror = function (err) {
+        cleanup();
+        reject(err || new Error('MP3 worker error'));
+      };
+      worker.postMessage({
+        urls: LAME_CDN_URLS,
+        left: left,
+        right: right,
+        channels: channels,
+        sampleRate: sampleRate,
+        kbps: kbps
+      });
+    }).catch(function () {
+      return encodeMp3OnMainThread(left, right, channels, sampleRate, kbps, onProgress);
+    });
+  }
+
+  function snapMp3SampleRate(sr, compact) {
+    if (compact) {
+      if (sr >= 32000) return 32000;
+      if (sr >= 22050) return 22050;
+      return 16000;
+    }
+    if (sr >= 48000) return 48000;
+    if (sr >= 44100) return 44100;
+    if (sr >= 32000) return 32000;
+    return 22050;
+  }
+
+  function convertAudioToMp3(file, mime, onProgress) {
+    var inMime = mime || inferFileMime(file) || 'audio/mpeg';
+    var isMp3 = /^audio\/(mpeg|mp3)$/i.test(inMime) || /\.mp3$/i.test(file.name || '');
+    var outName = replaceFileExt(file.name, '现场录音', 'mp3');
+
+    if (isMp3 && state.originalPhoto) {
+      return Promise.resolve({
+        blob: file,
+        mime: 'audio/mpeg',
+        name: outName,
+        converted: false,
+        savedBytes: 0
+      });
+    }
+    if (isMp3 && !state.originalPhoto && file.size <= 160 * 1024) {
+      return Promise.resolve({
+        blob: file,
+        mime: 'audio/mpeg',
+        name: outName,
+        converted: false,
+        savedBytes: 0
+      });
+    }
+
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) {
+      return Promise.resolve({
+        blob: file,
+        mime: inMime,
+        name: file.name || '现场录音',
+        converted: false,
+        savedBytes: 0,
+        fallback: !isMp3
+      });
+    }
+
+    return file.arrayBuffer().then(function (arrayBuf) {
+      var ctx = new AudioCtx();
+      return ctx.decodeAudioData(arrayBuf.slice(0)).finally(function () {
+        try { ctx.close(); } catch (e) {}
+      });
+    }).then(function (decoded) {
+      if (isMp3 && !state.originalPhoto && decoded.duration > 0 && (file.size * 8 / decoded.duration) <= 80000) {
+        return {
+          blob: file,
+          mime: 'audio/mpeg',
+          name: outName,
+          converted: false,
+          savedBytes: 0
+        };
+      }
+
+      var compact = !state.originalPhoto;
+      var targetChannels = compact ? 1 : Math.min(2, decoded.numberOfChannels || 1);
+      var targetRate = snapMp3SampleRate(decoded.sampleRate || 44100, compact);
+      var kbps = compact ? 64 : 128;
+
+      var OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      var resamplePromise;
+      if (OfflineCtx && (decoded.sampleRate !== targetRate || decoded.numberOfChannels !== targetChannels)) {
+        var frameCount = Math.max(1, Math.ceil(decoded.duration * targetRate));
+        var offCtx = new OfflineCtx(targetChannels, frameCount, targetRate);
+        var src = offCtx.createBufferSource();
+        src.buffer = decoded;
+        src.connect(offCtx.destination);
+        src.start(0);
+        resamplePromise = offCtx.startRendering();
+      } else {
+        resamplePromise = Promise.resolve(decoded);
+      }
+
+      return resamplePromise.then(function (audioBuf) {
+        var finalChannels = Math.min(targetChannels, audioBuf.numberOfChannels || 1);
+        var left = floatTo16BitPCM(audioBuf.getChannelData(0));
+        var right = (finalChannels === 2 && audioBuf.numberOfChannels > 1)
+          ? floatTo16BitPCM(audioBuf.getChannelData(1))
+          : null;
+        return encodeMp3ViaWorker(left, right, finalChannels, audioBuf.sampleRate, kbps, onProgress);
+      }).then(function (mp3Blob) {
+        if (!mp3Blob || !mp3Blob.size) throw new Error('MP3 输出为空');
+        if (isMp3 && mp3Blob.size >= file.size) {
+          return {
+            blob: file,
+            mime: 'audio/mpeg',
+            name: outName,
+            converted: false,
+            savedBytes: 0
+          };
+        }
+        return {
+          blob: mp3Blob,
+          mime: 'audio/mpeg',
+          name: outName,
+          converted: !isMp3,
+          savedBytes: Math.max(0, file.size - mp3Blob.size)
+        };
+      });
+    }).catch(function () {
+      return {
+        blob: file,
+        mime: inMime,
+        name: file.name || '现场录音',
+        converted: false,
+        savedBytes: 0,
+        fallback: !isMp3
+      };
+    });
+  }
+
+  function ensureMediabunny() {
+    if (mediabunnyPromise) return mediabunnyPromise;
+    var idx = 0;
+    function tryImport() {
+      if (idx >= MEDIABUNNY_CDN_URLS.length) return Promise.reject(new Error('视频压缩模块加载失败'));
+      var u = MEDIABUNNY_CDN_URLS[idx++];
+      return import(u).catch(tryImport);
+    }
+    mediabunnyPromise = tryImport().catch(function (err) {
+      mediabunnyPromise = null;
+      throw err;
+    });
+    return mediabunnyPromise;
+  }
+
+  function compressVideo(file, mime, onProgress) {
+    var inMime = mime || inferFileMime(file) || 'video/mp4';
+    var isMp4 = /^video\/mp4$/i.test(inMime) || /\.mp4$/i.test(file.name || '');
+    if (state.originalPhoto || typeof VideoEncoder !== 'function' || typeof VideoDecoder !== 'function') {
+      return Promise.resolve({
+        blob: file,
+        mime: inMime,
+        name: file.name || '现场视频.mp4',
+        compressed: false,
+        savedBytes: 0
+      });
+    }
+
+    return ensureMediabunny().then(function (MB) {
+      var input = new MB.Input({
+        source: new MB.BlobSource(file),
+        formats: MB.ALL_FORMATS
+      });
+      var finish = function () {
+        try { input.dispose(); } catch (e) {}
+      };
+
+      return Promise.all([
+        input.getPrimaryVideoTrack(),
+        input.getPrimaryAudioTrack().catch(function () { return null; }),
+        input.computeDuration().catch(function () { return 0; })
+      ]).then(function (info) {
+        var vTrack = info[0];
+        var aTrack = info[1];
+        var duration = info[2] || 0;
+        if (!vTrack) throw new Error('未检测到视频轨道');
+
+        return Promise.all([
+          vTrack.getDisplayWidth(),
+          vTrack.getDisplayHeight(),
+          vTrack.computePacketStats(120).catch(function () { return null; })
+        ]).then(function (dims) {
+          var dispW = dims[0] || 1280;
+          var dispH = dims[1] || 720;
+          var pStats = dims[2];
+          var maxDim = Math.max(dispW, dispH);
+
+          if (isMp4 && maxDim <= VIDEO_MAX_SIDE && (file.size < 1.2 * 1048576 || (duration > 0 && (file.size * 8 / duration) <= 1350000))) {
+            return {
+              blob: file,
+              mime: 'video/mp4',
+              name: file.name || '现场视频.mp4',
+              compressed: false,
+              savedBytes: 0
+            };
+          }
+
+          var scale = Math.min(1, VIDEO_MAX_SIDE / Math.max(1, maxDim));
+          var estW = Math.round(dispW * scale);
+          var estH = Math.round(dispH * scale);
+          var pixelRatio = Math.min(1, (estW * estH) / (1280 * 720));
+          var targetVideoBps = Math.round(Math.max(450000, VIDEO_TARGET_BPS * Math.max(0.4, pixelRatio)));
+
+          var videoOpts = {
+            quality: new MB.Quality({ bitrate: targetVideoBps }),
+            forceTranscode: true
+          };
+          if (dispW >= dispH && dispW > VIDEO_MAX_SIDE) {
+            videoOpts.width = VIDEO_MAX_SIDE;
+          } else if (dispH > dispW && dispH > VIDEO_MAX_SIDE) {
+            videoOpts.height = VIDEO_MAX_SIDE;
+          }
+          if (pStats && isFinite(pStats.averagePacketRate) && pStats.averagePacketRate > VIDEO_MAX_FPS + 2) {
+            videoOpts.frameRate = VIDEO_MAX_FPS;
+          }
+
+          var audioOpts = {
+            numberOfChannels: 1,
+            sampleRate: 44100,
+            quality: new MB.Quality({ bitrate: VIDEO_AUDIO_BPS })
+          };
+
+          var target = new MB.BufferTarget();
+          var output = new MB.Output({
+            format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }),
+            target: target
+          });
+
+          return MB.Conversion.init({
+            input: input,
+            output: output,
+            tracks: 'primary',
+            showWarnings: false,
+            video: videoOpts,
+            audio: audioOpts
+          }).then(function (conv) {
+            var hasOutVideo = conv.utilizedTracks.some(function (t) { return t.type === 'video'; });
+            var hasOutAudio = conv.utilizedTracks.some(function (t) { return t.type === 'audio'; });
+            if (!conv.isValid || !hasOutVideo || (aTrack && !hasOutAudio)) {
+              throw new Error('当前设备编码器暂不支持该视频轨道');
+            }
+            conv.onProgress = function (p) {
+              if (onProgress) onProgress(Math.min(0.99, Math.max(0, p || 0)));
+            };
+            return conv.execute().then(function () {
+              if (!target.buffer || !target.buffer.byteLength) throw new Error('视频压缩结果为空');
+              var outBlob = new Blob([target.buffer], { type: 'video/mp4' });
+              if ((isMp4 && outBlob.size >= file.size * 0.96) || outBlob.size >= file.size) {
+                return {
+                  blob: file,
+                  mime: isMp4 ? 'video/mp4' : inMime,
+                  name: file.name || '现场视频.mp4',
+                  compressed: false,
+                  savedBytes: 0
+                };
+              }
+              return {
+                blob: outBlob,
+                mime: 'video/mp4',
+                name: replaceFileExt(file.name, '现场视频', 'mp4'),
+                compressed: true,
+                savedBytes: Math.max(0, file.size - outBlob.size)
+              };
+            });
+          });
+        });
+      }).finally(finish);
+    }).catch(function () {
+      return {
+        blob: file,
+        mime: inMime,
+        name: file.name || '现场视频',
+        compressed: false,
+        savedBytes: 0
+      };
     });
   }
 
@@ -3116,24 +3682,59 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   function composeThumbHtml(im, delAttr) {
+    var sizeTxt = (im.blob && im.blob.size) ? fmtBytes(im.blob.size) : '';
     if (im.kind === 'audio') {
       return '<div class="thumb is-audio">' +
-        '<span>🎵 ' + esc(im.name || '现场录音') + '</span>' +
+        '<span>🎵 ' + esc(im.name || '现场录音.mp3') + '</span>' +
+        (sizeTxt ? '<span class="thumb-meta">' + esc(sizeTxt) + '</span>' : '') +
         '<button class="thumb-del" ' + delAttr + '="' + im.id + '" aria-label="移除">×</button></div>';
     }
     var media = im.kind === 'video'
       ? '<video src="' + im.url + '#t=0.1" muted playsinline preload="metadata"></video><i class="thumb-play"></i>'
       : '<img src="' + im.url + '" alt="待上传">';
-    return '<div class="thumb' + (im.kind === 'video' ? ' is-video' : '') + '">' + media +
+    var badge = sizeTxt ? '<span class="thumb-badge">' + esc(sizeTxt) + '</span>' : '';
+    return '<div class="thumb' + (im.kind === 'video' ? ' is-video' : '') + '">' + media + badge +
       '<button class="thumb-del" ' + delAttr + '="' + im.id + '" aria-label="移除">×</button></div>';
   }
 
+  function pendingThumbHtml(p) {
+    return '<div class="thumb is-pending" data-pending-id="' + esc(p.id) + '">' +
+      '<span>⏳ ' + esc(p.label) + '</span></div>';
+  }
+
+  function syncMediaBusyUI() {
+    if (el.btnSave) {
+      var cBusy = state.composePending.length > 0;
+      el.btnSave.disabled = cBusy;
+      el.btnSave.textContent = cBusy ? '处理中…' : (state.editingId ? '更新' : '保存');
+    }
+    if (el.btnTaskAdd) {
+      var tBusy = state.taskPending.length > 0;
+      el.btnTaskAdd.disabled = tBusy;
+      el.btnTaskAdd.textContent = tBusy ? '处理中…' : '追加';
+    }
+  }
+
   function renderComposeImages() {
-    el.composeImages.innerHTML = state.composeImages.map(function (im) { return composeThumbHtml(im, 'data-del'); }).join('');
+    var doneHtml = state.composeImages.map(function (im) { return composeThumbHtml(im, 'data-del'); }).join('');
+    var pendHtml = state.composePending.map(pendingThumbHtml).join('');
+    el.composeImages.innerHTML = doneHtml + pendHtml;
   }
 
   function renderTaskImages() {
-    el.taskAddImages.innerHTML = state.taskImages.map(function (im) { return composeThumbHtml(im, 'data-tdel'); }).join('');
+    var doneHtml = state.taskImages.map(function (im) { return composeThumbHtml(im, 'data-tdel'); }).join('');
+    var pendHtml = state.taskPending.map(pendingThumbHtml).join('');
+    el.taskAddImages.innerHTML = doneHtml + pendHtml;
+  }
+
+  function updatePendingLabel(isTask, pid, label) {
+    var arr = isTask ? state.taskPending : state.composePending;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i].id === pid) { arr[i].label = label; break; }
+    }
+    var box = isTask ? el.taskAddImages : el.composeImages;
+    var node = box && box.querySelector('[data-pending-id="' + pid + '"] span');
+    if (node) node.textContent = '⏳ ' + label;
   }
 
   function updateComposeDate() {
@@ -3149,7 +3750,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     if (el.compose) el.compose.classList.toggle('is-editing', editing);
     if (el.editBadge) el.editBadge.hidden = !editing;
     if (el.btnCancelEdit) el.btnCancelEdit.hidden = !editing;
-    el.btnSave.textContent = editing ? '更新' : '保存';
+    syncMediaBusyUI();
   }
 
   function updateTodoUI() {
@@ -3165,6 +3766,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
   function resetCompose() {
     state.editingId = null;
+    state.composeMediaSeq++;
+    state.composePending = [];
     state.composeImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
     state.composeImages = [];
     state.composeCat = null;
@@ -3188,40 +3791,105 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   function handleFiles(files, mode) {
     var isTask = mode === 'task';
     var target = isTask ? 'taskImages' : 'composeImages';
+    var pendingKey = isTask ? 'taskPending' : 'composePending';
+    var seqKey = isTask ? 'taskMediaSeq' : 'composeMediaSeq';
     var render = isTask ? renderTaskImages : renderComposeImages;
 
-    var list = Array.prototype.slice.call(files).filter(function (f) { return /^(image|video|audio)\//.test(f.type); });
-    if (!list.length) { toast('仅支持照片、视频或音频文件'); return; }
+    var items = [];
+    Array.prototype.forEach.call(files, function (f) {
+      var mime = inferFileMime(f);
+      if (mime && /^(image|video|audio)\//.test(mime)) {
+        items.push({ file: f, mime: mime, kind: detectMediaKind(mime) });
+      }
+    });
+    if (!items.length) { toast('仅支持照片、视频或音频文件'); return; }
 
     var skipped = 0;
-    list = list.filter(function (f) {
-      if (f.size <= MAX_FILE_MB * 1048576) return true;
+    items = items.filter(function (it) {
+      if (it.file.size <= MAX_FILE_MB * 1048576) return true;
       skipped++; return false;
     });
-    if (!list.length) { toast('文件超过 ' + MAX_FILE_MB + 'MB，已跳过'); return; }
+    if (!items.length) { toast('文件超过 ' + MAX_FILE_MB + 'MB，已跳过'); return; }
 
-    var done = 0, okCount = 0;
-    list.forEach(function (f) {
-      var kind = detectMediaKind(f.type);
-      var task = (kind === 'image') ? compressImage(f) : Promise.resolve(f);
-      task.then(function (blob) {
-        state[target].push({
-          id: uuid(), blob: blob, kind: kind,
-          name: f.name || (kind === 'audio' ? '现场录音' : ''),
-          mime: blob.type || f.type, url: URL.createObjectURL(blob)
-        });
-        okCount++;
-      }).catch(function () {}).then(function () {
-        done++;
-        if (done === list.length) {
-          render();
-          toast('已添加 ' + okCount + ' 个文件' + (skipped ? '，跳过 ' + skipped + ' 个超大文件' : ''));
+    var batchSeq = state[seqKey];
+    var pendingIds = items.map(function (it) {
+      var pid = uuid();
+      var initLabel = it.kind === 'audio'
+        ? '录音等待转 MP3…'
+        : (it.kind === 'video' ? (state.originalPhoto ? '读取视频…' : '视频等待压缩…') : (state.originalPhoto ? '读取照片…' : '压缩照片…'));
+      state[pendingKey].push({ id: pid, label: initLabel });
+      return pid;
+    });
+    render();
+    syncMediaBusyUI();
+
+    var okCount = 0;
+    var mp3ConvertedCount = 0;
+    var totalSavedBytes = 0;
+    var chain = Promise.resolve();
+
+    items.forEach(function (it, idx) {
+      var pid = pendingIds[idx];
+      chain = chain.then(function () {
+        if (state[seqKey] !== batchSeq) return null;
+        var f = it.file, mime = it.mime, kind = it.kind;
+        var baseTag = items.length > 1 ? ' (' + (idx + 1) + '/' + items.length + ')' : '';
+        var job;
+
+        if (kind === 'image') {
+          updatePendingLabel(isTask, pid, (state.originalPhoto ? '读取照片' : '正在压缩照片') + baseTag + '…');
+          job = compressImage(f, mime);
+        } else if (kind === 'audio') {
+          updatePendingLabel(isTask, pid, '正在转为 MP3' + baseTag + '…');
+          job = convertAudioToMp3(f, mime, function (p) {
+            updatePendingLabel(isTask, pid, '正在转为 MP3' + baseTag + ' ' + Math.round(p * 100) + '%…');
+          });
+        } else {
+          updatePendingLabel(isTask, pid, (state.originalPhoto ? '读取视频' : '正在压缩视频') + baseTag + '…');
+          job = compressVideo(f, mime, function (p) {
+            updatePendingLabel(isTask, pid, '正在压缩视频' + baseTag + ' ' + Math.round(p * 100) + '%…');
+          });
         }
+
+        return job.then(function (res) {
+          if (state[seqKey] !== batchSeq) return;
+          var outBlob = (res && res.blob) ? res.blob : f;
+          var outMime = (res && res.mime) ? res.mime : (outBlob.type || mime);
+          var outName = (res && res.name) ? res.name : (f.name || (kind === 'audio' ? '现场录音.mp3' : ''));
+          state[target].push({
+            id: uuid(),
+            blob: outBlob,
+            kind: kind,
+            name: outName,
+            mime: outMime,
+            url: URL.createObjectURL(outBlob)
+          });
+          okCount++;
+          if (res && res.converted) mp3ConvertedCount++;
+          if (res && res.savedBytes > 0) totalSavedBytes += res.savedBytes;
+        }).catch(function () {}).then(function () {
+          state[pendingKey] = state[pendingKey].filter(function (p) { return p.id !== pid; });
+          render();
+          syncMediaBusyUI();
+        });
       });
+    });
+
+    chain.then(function () {
+      if (state[seqKey] !== batchSeq) return;
+      var notes = [];
+      if (mp3ConvertedCount > 0) notes.push('录音已转 MP3');
+      if (totalSavedBytes >= 10240) notes.push('已省空间 ' + fmtBytes(totalSavedBytes));
+      if (skipped > 0) notes.push('跳过 ' + skipped + ' 个超大文件');
+      toast('已添加 ' + okCount + ' 个文件' + (notes.length ? '（' + notes.join('，') + '）' : ''));
     });
   }
 
   function saveCompose() {
+    if (state.composePending.length > 0) {
+      toast('附件正在转换/压缩中，请稍候…');
+      return;
+    }
     var text = el.composeText.value.trim();
     if (!text && state.composeImages.length === 0) { toast('写点什么，或添加附件'); return; }
     if (!state.composePlaces.length) {
@@ -3482,6 +4150,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var rec = recById(id);
     if (!rec) return;
     state.editingId = id;
+    state.composeMediaSeq++;
+    state.composePending = [];
     state.composeImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
     state.composeImages = [];
     el.composeText.value = rec.text || '';
@@ -3509,11 +4179,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var rec = recById(id);
     if (!rec) return;
     state.taskId = id;
+    state.taskMediaSeq++;
+    state.taskPending = [];
     state.taskImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
     state.taskImages = [];
     state.taskDate = DT.todayISO();
     el.taskAddText.value = '';
     el.taskAddCount.textContent = '';
+    syncMediaBusyUI();
     renderTaskImages();
     updateTaskDate();
     renderTaskHead(rec);
@@ -3528,8 +4201,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.taskSheet.hidden = true;
     if (el.taskSheet) el.taskSheet.classList.remove('is-dragover');
     state.taskId = null;
+    state.taskMediaSeq++;
+    state.taskPending = [];
     state.taskImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
     state.taskImages = [];
+    syncMediaBusyUI();
     renderTaskImages();
     popOverlayUI('task', fromPop === true);
   }
@@ -3580,6 +4256,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   function addTaskUpdate() {
+    if (state.taskPending.length > 0) {
+      toast('附件正在转换/压缩中，请稍候…');
+      return;
+    }
     var rec = recById(state.taskId);
     if (!rec) return;
     var text = el.taskAddText.value.trim();
@@ -3844,8 +4524,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   function renderQuality() {
-    el.btnQuality.textContent = '照片画质：' + (state.originalPhoto ? '原图' : '省空间');
+    el.btnQuality.textContent = '媒体画质：' + (state.originalPhoto ? '原画质（仅录音转 MP3）' : '省空间（自动压缩）');
     el.btnQuality.classList.toggle('is-on', state.originalPhoto);
+    if (el.qualityHint) {
+      el.qualityHint.textContent = state.originalPhoto
+        ? '原画质：照片与视频按原始文件保存不压缩；上传的非 MP3 录音仍会自动转换为高音质 MP3（128kbps）以保证多端播放兼容。'
+        : '省空间（推荐）：上传录音自动转为 MP3（语音 64kbps）；照片自动压缩至长边 1440 像素；视频自动硬件加速压缩至 720p MP4（若压缩后体积未减小则自动保留原文件）。';
+    }
   }
 
   function updateStorageInfo() {
@@ -4374,14 +5059,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (cd.items && cd.items.length) {
         for (var i = 0; i < cd.items.length; i++) {
           var it = cd.items[i];
-          if (it.kind === 'file' && /^(image|video|audio)\//.test(it.type || '')) {
+          if (it.kind === 'file') {
             var f = it.getAsFile();
-            if (f) mediaFiles.push(f);
+            if (f && /^(image|video|audio)\//.test(inferFileMime(f))) mediaFiles.push(f);
           }
         }
       } else if (cd.files && cd.files.length) {
         mediaFiles = Array.prototype.slice.call(cd.files).filter(function (f) {
-          return /^(image|video|audio)\//.test(f.type || '');
+          return /^(image|video|audio)\//.test(inferFileMime(f));
         });
       }
       if (!mediaFiles.length) return;
@@ -4472,7 +5157,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       btnCloseTask: $('#btnCloseTask'), shareMask: $('#shareMask'), shareSheet: $('#shareSheet'),
       sharePreview: $('#sharePreview'), optPhotos: $('#optPhotos'), optUpdates: $('#optUpdates'),
       optPlaces: $('#optPlaces'), optMask: $('#optMask'), btnSaveHtml: $('#btnSaveHtml'),
-      btnCloseShare: $('#btnCloseShare'), btnQuality: $('#btnQuality'), cloudBox: $('#cloudBox'),
+      btnCloseShare: $('#btnCloseShare'), btnQuality: $('#btnQuality'), qualityHint: $('#qualityHint'), cloudBox: $('#cloudBox'),
       googleClientIdInput: $('#googleClientIdInput'), btnSaveClientId: $('#btnSaveClientId'),
       btnSettings: $('#btnSettings'), btnCloseSettings: $('#btnCloseSettings'),
       settingsMask: $('#settingsMask'), settingsSheet: $('#settingsSheet'),
