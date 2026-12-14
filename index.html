@@ -1018,6 +1018,185 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   .view { padding: 0 20px; }
   .rec, .todo-item { padding: 14px 16px; }
 }
+
+/* ---------- 双端交互增强（编辑态 / 日期直选 / 拖拽 / 多图预览 / 指针隔离） ---------- */
+.compose-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.compose-head .compose-date { margin-bottom: 0; }
+.compose.is-editing {
+  box-shadow: 0 0 0 1.5px rgba(31, 111, 92, .35), var(--shadow);
+}
+.edit-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-weight: 500;
+}
+.date-pick-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 1px 3px;
+  cursor: pointer;
+}
+.date-picker-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-size: 16px;
+}
+.today-pill {
+  border: 1px solid rgba(31, 111, 92, .28);
+  background: var(--card);
+  color: var(--brand-ink);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  transition: .15s;
+  flex: none;
+}
+.today-pill:active { background: var(--brand-soft); }
+
+.compose.is-dragover,
+.sheet.is-dragover {
+  outline: 2px dashed var(--brand);
+  outline-offset: -3px;
+}
+.compose.is-dragover { background: #F7FBF9; }
+
+#shareMask { z-index: 52; }
+#shareSheet { z-index: 53; }
+.sheet, .sheet-body, .lightbox, .modal-mask, .sheet-mask { overscroll-behavior: contain; }
+.rec-audios:empty { display: none; }
+
+.lightbox {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.lightbox-media { min-width: 0; min-height: 0; }
+.lightbox-media img,
+.lightbox-media video {
+  max-height: calc(100vh - 88px);
+  max-height: calc(100dvh - 88px);
+  object-fit: contain;
+}
+.lb-top {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top, 14px));
+  left: 16px;
+  right: 16px;
+  z-index: 82;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.lb-count {
+  pointer-events: auto;
+  background: rgba(20, 26, 22, .68);
+  color: rgba(255, 255, 255, .92);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 12px;
+  border-radius: 20px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.lb-close {
+  pointer-events: auto;
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .15);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background .15s;
+}
+.lb-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 82;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .15);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background .15s;
+}
+.lb-prev { left: 14px; }
+.lb-next { right: 14px; }
+.lb-close:active,
+.lb-nav:active { background: rgba(255, 255, 255, .3); }
+
+/* 仅触屏设备（手机 / Android 平板）：扩大隐形触控热区，不改变视觉排版 */
+@media (pointer: coarse) {
+  .rec-more, .tick, .date-step, .rec-expand, .tl-del, .cat-tag button { position: relative; }
+  .rec-more::after { content: ''; position: absolute; inset: -10px -8px; }
+  .tick::after { content: ''; position: absolute; inset: -11px; }
+  .date-step::after { content: ''; position: absolute; inset: -8px -4px; }
+  .thumb-del { width: 24px; height: 24px; font-size: 14px; }
+  .thumb-del::after { content: ''; position: absolute; top: -4px; right: -4px; bottom: -12px; left: -12px; }
+  .rec-expand::after, .tl-del::after { content: ''; position: absolute; inset: -8px -10px; }
+  .cat-tag button::after { content: ''; position: absolute; inset: -8px -6px; }
+}
+
+/* 仅真鼠标/触控板设备（PC）：提供精细悬停反馈，触屏端绝不产生粘滞高亮 */
+@media (hover: hover) and (pointer: fine) {
+  .sync-btn:hover { border-color: #CBD3CC; background: #FAFBF9; }
+  .sync-btn.is-ok:hover { background: #DCEAE4; }
+  .sync-btn.is-warn:hover { background: #F5E6CB; }
+  .icon-btn:hover { background: rgba(0, 0, 0, .05); color: var(--ink); }
+  .cat-chip:not(.is-on):hover { border-color: #C8D1CA; background: var(--line-soft); color: var(--ink); }
+  .chip-btn:not(:disabled):hover { border-color: #C8D1CA; background: var(--line-soft); color: var(--ink); }
+  .chip-btn.is-on:not(:disabled):hover { background: #DCEAE4; color: var(--brand-ink); }
+  .chip-btn.danger:not(:disabled):hover { background: var(--danger-soft); border-color: rgba(179, 53, 47, .45); color: var(--danger); }
+  .btn-primary:not(:disabled):hover { background: #195E4D; }
+  .today-pill:hover { background: var(--brand-soft); }
+  .date-step:hover { opacity: 1; background: rgba(0, 0, 0, .06); }
+  .date-pick-wrap:hover { background: rgba(0, 0, 0, .05); }
+  .rec, .todo-item { cursor: pointer; transition: box-shadow .15s; }
+  .rec:hover, .todo-item:hover { box-shadow: 0 2px 8px rgba(20, 32, 26, .08); }
+  .tick:hover { border-color: var(--brand); }
+  .rec-more:hover { color: var(--ink); background: var(--line-soft); border-radius: 6px; }
+  .rec-actions button:hover { color: var(--brand); }
+  .rec-actions button.del:hover { color: var(--danger); text-decoration: underline; }
+  .rec-expand:hover { opacity: .8; }
+  .rp-jump:hover { background: var(--brand-soft); border-color: rgba(31, 111, 92, .3); }
+  .tab:not(.is-active):hover { color: var(--ink-2); }
+  .lb-close:hover, .lb-nav:hover { background: rgba(255, 255, 255, .26); }
+}
 </style>
 </head>
 <body>
@@ -1045,14 +1224,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
 <main id="viewRecord" class="view is-active">
   <section class="compose" id="compose">
-    <div class="compose-date">
-      <button class="date-step" id="composeDatePrev" aria-label="前一天">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"></path></svg>
-      </button>
-      <span id="composeDateLabel">今天</span>
-      <button class="date-step" id="composeDateNext" aria-label="后一天">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"></path></svg>
-      </button>
+    <div class="compose-head">
+      <div class="compose-date">
+        <button class="date-step" id="composeDatePrev" aria-label="前一天">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"></path></svg>
+        </button>
+        <span class="date-pick-wrap" title="点击选择日期">
+          <span id="composeDateLabel">今天</span>
+          <input type="date" id="composeDatePicker" class="date-picker-overlay" aria-label="选择记录日期">
+        </span>
+        <button class="date-step" id="composeDateNext" aria-label="后一天">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"></path></svg>
+        </button>
+      </div>
+      <button type="button" class="today-pill" id="btnComposeToday" hidden>回今天</button>
+      <span class="edit-badge" id="editBadge" hidden>编辑记录中</span>
     </div>
 
     <textarea id="composeText" rows="3" placeholder="今天做了什么？随手记一句就行；也可以直接粘贴整段会议记录，字数不限、换行保留"></textarea>
@@ -1080,6 +1266,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         <input type="file" id="fileInput" accept="image/*,video/*,audio/*" multiple hidden>
       </label>
       <div class="spacer"></div>
+      <button type="button" class="chip-btn" id="btnCancelEdit" hidden>取消</button>
       <button class="btn-primary" id="btnSave">保存</button>
     </div>
 
@@ -1117,10 +1304,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       <button class="date-step" id="reportPrev" aria-label="上一期">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"></path></svg>
       </button>
-      <span id="reportRange"></span>
+      <span class="date-pick-wrap" title="点击选择日期">
+        <span id="reportRange"></span>
+        <input type="date" id="reportDatePicker" class="date-picker-overlay" aria-label="选择报告日期">
+      </span>
       <button class="date-step" id="reportNext" aria-label="下一期">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"></path></svg>
       </button>
+      <button type="button" class="today-pill" id="btnReportToday" hidden>回今天</button>
     </div>
   </div>
 
@@ -1233,11 +1424,15 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         <button class="date-step" id="taskDatePrev" aria-label="前一天">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"></path></svg>
         </button>
-        <span id="taskDateLabel">今天</span>
+        <span class="date-pick-wrap" title="点击选择日期">
+          <span id="taskDateLabel">今天</span>
+          <input type="date" id="taskDatePicker" class="date-picker-overlay" aria-label="选择进展日期">
+        </span>
         <button class="date-step" id="taskDateNext" aria-label="后一天">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"></path></svg>
         </button>
       </div>
+      <button type="button" class="today-pill" id="btnTaskToday" hidden>回今天</button>
     </div>
     <textarea id="taskAddText" rows="2" placeholder="补充进展…也可以直接粘贴整段会议记录"></textarea>
     <div class="compose-images" id="taskAddImages"></div>
@@ -1295,7 +1490,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 </div>
 
 <div class="lightbox" id="lightbox" hidden>
+  <div class="lb-top">
+    <span class="lb-count" id="lightboxCount" hidden></span>
+    <button type="button" class="lb-close" id="btnLightboxClose" aria-label="关闭预览">×</button>
+  </div>
+  <button type="button" class="lb-nav lb-prev" id="btnLightboxPrev" aria-label="上一张" hidden>‹</button>
   <div class="lightbox-media" id="lightboxMedia"></div>
+  <button type="button" class="lb-nav lb-next" id="btnLightboxNext" aria-label="下一张" hidden>›</button>
 </div>
 
 <div class="toast" id="toast" hidden></div>
@@ -1323,22 +1524,91 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     return pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
+  var overlayStack = [];
+  var ignoringPopCount = 0;
+  var prevScrollRest = null;
+
+  function hasOpenOverlay() {
+    var cm = $('#confirmMask');
+    return !!(
+      (cm && !cm.hidden) ||
+      (el && el.lightbox && !el.lightbox.hidden) ||
+      (el && el.shareSheet && !el.shareSheet.hidden) ||
+      (el && el.taskSheet && !el.taskSheet.hidden) ||
+      (el && el.settingsSheet && !el.settingsSheet.hidden)
+    );
+  }
+
+  function syncScrollLock() {
+    if (hasOpenOverlay()) {
+      if (document.body.style.overflow !== 'hidden') {
+        var sbw = window.innerWidth - document.documentElement.clientWidth;
+        document.body.style.overflow = 'hidden';
+        if (sbw > 0) document.body.style.paddingRight = sbw + 'px';
+      }
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+    }
+  }
+
+  function pushOverlay(name, closeFn) {
+    for (var i = overlayStack.length - 1; i >= 0; i--) {
+      if (overlayStack[i].name === name) { syncScrollLock(); return; }
+    }
+    if (!overlayStack.length && 'scrollRestoration' in history) {
+      prevScrollRest = history.scrollRestoration;
+      history.scrollRestoration = 'manual';
+    }
+    var pushed = false;
+    try {
+      history.pushState({ cwlOverlay: name }, '');
+      pushed = true;
+    } catch (e) {}
+    overlayStack.push({ name: name, closeFn: closeFn, pushed: pushed });
+    syncScrollLock();
+  }
+
+  function popOverlayUI(name, fromPop) {
+    var idx = -1;
+    for (var i = overlayStack.length - 1; i >= 0; i--) {
+      if (overlayStack[i].name === name) { idx = i; break; }
+    }
+    if (idx !== -1) {
+      var item = overlayStack.splice(idx, 1)[0];
+      if (fromPop !== true && item.pushed) {
+        ignoringPopCount++;
+        try { history.back(); } catch (e) { ignoringPopCount = Math.max(0, ignoringPopCount - 1); }
+      }
+    }
+    if (!overlayStack.length && prevScrollRest !== null && 'scrollRestoration' in history) {
+      history.scrollRestoration = prevScrollRest;
+      prevScrollRest = null;
+    }
+    syncScrollLock();
+  }
+
   function askConfirm(msg, title) {
     return new Promise(function (resolve) {
       var mask = $('#confirmMask');
+      var settled = false;
       $('#confirmTitle').textContent = title || '确认操作';
       $('#confirmBody').textContent = msg;
       mask.hidden = false;
-      function cleanup(ans) {
+      function cleanup(ans, fromPop) {
+        if (settled) return;
+        settled = true;
         mask.hidden = true;
         $('#btnConfirmOk').removeEventListener('click', onOk);
         $('#btnConfirmCancel').removeEventListener('click', onCancel);
+        popOverlayUI('confirm', fromPop === true);
         resolve(ans);
       }
-      function onOk() { cleanup(true); }
-      function onCancel() { cleanup(false); }
+      function onOk() { cleanup(true, false); }
+      function onCancel() { cleanup(false, false); }
       $('#btnConfirmOk').addEventListener('click', onOk);
       $('#btnConfirmCancel').addEventListener('click', onCancel);
+      pushOverlay('confirm', function (fromPop) { cleanup(false, fromPop === true); });
     });
   }
 
@@ -2584,7 +2854,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     taskImages: [],
     taskDate: DT.todayISO(),
     originalPhoto: false,
-    shareId: null
+    shareId: null,
+    lightboxList: [],
+    lightboxIdx: 0
   };
 
   function toast(msg) {
@@ -2700,9 +2972,35 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
   }
 
-  function openLightbox(id) {
+  function mediaIdsFromThumb(thumb) {
+    var box = thumb && thumb.closest('.rec-imgs');
+    if (!box) return null;
+    var nodes = box.querySelectorAll('[data-img]');
+    var ids = [];
+    Array.prototype.forEach.call(nodes, function (n) {
+      var mid = n.getAttribute('data-img');
+      if (mid && ids.indexOf(mid) === -1) ids.push(mid);
+    });
+    return ids.length ? ids : null;
+  }
+
+  function renderLightboxItem() {
+    var list = state.lightboxList || [];
+    if (!list.length) return;
+    var idx = state.lightboxIdx;
+    var id = list[idx];
+    var prevMedia = el.lightboxMedia.querySelector('video, audio');
+    if (prevMedia) prevMedia.pause();
+    var multi = list.length > 1;
+    if (el.lightboxCount) {
+      el.lightboxCount.hidden = !multi;
+      if (multi) el.lightboxCount.textContent = (idx + 1) + ' / ' + list.length;
+    }
+    if (el.btnLightboxPrev) el.btnLightboxPrev.hidden = !multi;
+    if (el.btnLightboxNext) el.btnLightboxNext.hidden = !multi;
+
     getMedia(id).then(function (m) {
-      if (!m) return;
+      if (!m || el.lightbox.hidden || state.lightboxList[state.lightboxIdx] !== id) return;
       el.lightboxMedia.innerHTML = '';
       if (m.kind === 'video') {
         var v = document.createElement('video');
@@ -2717,15 +3015,44 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         img.src = m.url; img.alt = '查看照片';
         el.lightboxMedia.appendChild(img);
       }
-      el.lightbox.hidden = false;
     });
   }
 
-  function closeLightbox() {
+  function openLightbox(id, list) {
+    var arr = (Array.isArray(list) && list.length) ? list.slice() : [id];
+    var idx = arr.indexOf(id);
+    if (idx === -1) { arr = [id]; idx = 0; }
+    getMedia(id).then(function (m) {
+      if (!m) return;
+      state.lightboxList = arr;
+      state.lightboxIdx = idx;
+      var wasHidden = el.lightbox.hidden;
+      el.lightbox.hidden = false;
+      renderLightboxItem();
+      if (wasHidden) {
+        pushOverlay('lightbox', function (fromPop) { closeLightbox(fromPop === true); });
+      }
+    });
+  }
+
+  function stepLightbox(dir) {
+    var list = state.lightboxList || [];
+    if (list.length <= 1 || el.lightbox.hidden) return;
+    state.lightboxIdx = (state.lightboxIdx + dir + list.length) % list.length;
+    renderLightboxItem();
+  }
+
+  function closeLightbox(fromPop) {
     var media = el.lightboxMedia.querySelector('video, audio');
     if (media) media.pause();
     el.lightbox.hidden = true;
     el.lightboxMedia.innerHTML = '';
+    state.lightboxList = [];
+    state.lightboxIdx = 0;
+    if (el.lightboxCount) el.lightboxCount.hidden = true;
+    if (el.btnLightboxPrev) el.btnLightboxPrev.hidden = true;
+    if (el.btnLightboxNext) el.btnLightboxNext.hidden = true;
+    popOverlayUI('lightbox', fromPop === true);
   }
 
   function blobToDataURL(blob) {
@@ -2810,8 +3137,19 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   function updateComposeDate() {
+    var today = DT.todayISO();
     var rel = DT.relativeLabel(state.composeDate);
     el.composeDateLabel.textContent = rel ? rel + ' · ' + DT.cnDate(state.composeDate) : DT.cnDateFull(state.composeDate);
+    if (el.composeDatePicker) el.composeDatePicker.value = state.composeDate;
+    if (el.btnComposeToday) el.btnComposeToday.hidden = (state.composeDate === today);
+  }
+
+  function updateEditUI() {
+    var editing = !!state.editingId;
+    if (el.compose) el.compose.classList.toggle('is-editing', editing);
+    if (el.editBadge) el.editBadge.hidden = !editing;
+    if (el.btnCancelEdit) el.btnCancelEdit.hidden = !editing;
+    el.btnSave.textContent = editing ? '更新' : '保存';
   }
 
   function updateTodoUI() {
@@ -2836,7 +3174,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.composeText.value = '';
     el.dueInput.value = '';
     el.placeOtherInput.value = '';
-    el.btnSave.textContent = '保存';
+    el.placeBlock.classList.remove('is-warn');
+    updateEditUI();
     renderComposeCats();
     renderComposeLocs();
     updatePlaceUI();
@@ -3130,12 +3469,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     state.reportData = data;
     el.reportRange.textContent = data.sub;
     el.reportPaper.innerHTML = data.html;
+    var today = DT.todayISO();
+    if (el.reportDatePicker) el.reportDatePicker.value = state.reportAnchor;
+    if (el.btnReportToday) {
+      var inCurrent = (today >= data.range.start && today <= data.range.end);
+      el.btnReportToday.textContent = state.period === 'day' ? '回今天' : '回本期';
+      el.btnReportToday.hidden = inCurrent;
+    }
   }
 
   function startEdit(id) {
     var rec = recById(id);
     if (!rec) return;
     state.editingId = id;
+    state.composeImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
+    state.composeImages = [];
     el.composeText.value = rec.text || '';
     state.composeDate = rec.date;
     state.composeCat = rec.category || null;
@@ -3143,7 +3491,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     state.todoOn = !!rec.isTodo;
     el.dueInput.value = rec.due || '';
     el.placeOtherInput.value = rec.placeCustom || '';
-    el.btnSave.textContent = '更新';
+    el.placeBlock.classList.remove('is-warn');
+    updateEditUI();
+    renderComposeImages();
     renderComposeCats();
     renderComposeLocs();
     updatePlaceUI();
@@ -3159,23 +3509,29 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var rec = recById(id);
     if (!rec) return;
     state.taskId = id;
+    state.taskImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
     state.taskImages = [];
     state.taskDate = DT.todayISO();
     el.taskAddText.value = '';
     el.taskAddCount.textContent = '';
+    renderTaskImages();
     updateTaskDate();
     renderTaskHead(rec);
     renderTaskTimeline(rec);
     el.taskMask.hidden = false;
     el.taskSheet.hidden = false;
+    pushOverlay('task', function (fromPop) { closeTask(fromPop === true); });
   }
 
-  function closeTask() {
+  function closeTask(fromPop) {
     el.taskMask.hidden = true;
     el.taskSheet.hidden = true;
+    if (el.taskSheet) el.taskSheet.classList.remove('is-dragover');
     state.taskId = null;
+    state.taskImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
     state.taskImages = [];
     renderTaskImages();
+    popOverlayUI('task', fromPop === true);
   }
 
   function renderTaskHead(rec) {
@@ -3213,8 +3569,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   function updateTaskDate() {
+    var today = DT.todayISO();
     var d = state.taskDate;
-    el.taskDateLabel.textContent = d === DT.todayISO() ? '今天' : (d === DT.addDays(DT.todayISO(), -1) ? '昨天' : DT.cnDate(d));
+    el.taskDateLabel.textContent = d === today ? '今天' : (d === DT.addDays(today, -1) ? '昨天' : DT.cnDate(d));
+    if (el.taskDatePicker) {
+      el.taskDatePicker.max = today;
+      el.taskDatePicker.value = d;
+    }
+    if (el.btnTaskToday) el.btnTaskToday.hidden = (d === today);
   }
 
   function addTaskUpdate() {
@@ -3268,6 +3630,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     renderSharePreview();
     el.shareMask.hidden = false;
     el.shareSheet.hidden = false;
+    pushOverlay('share', function (fromPop) { closeShare(fromPop === true); });
+  }
+
+  function closeShare(fromPop) {
+    el.shareMask.hidden = true;
+    el.shareSheet.hidden = true;
+    popOverlayUI('share', fromPop === true);
   }
 
   function renderSharePreview() {
@@ -3532,8 +3901,87 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   function bind() {
+    function bindDatePicker(inputEl, onPick) {
+      if (!inputEl) return;
+      inputEl.addEventListener('click', function () {
+        if (typeof inputEl.showPicker === 'function') {
+          try { inputEl.showPicker(); } catch (e) {}
+        }
+      });
+      inputEl.addEventListener('change', function () {
+        if (inputEl.value && /^\d{4}-\d{2}-\d{2}$/.test(inputEl.value)) {
+          onPick(inputEl.value);
+        }
+      });
+    }
+
+    function bindHorizWheel(bar) {
+      if (!bar) return;
+      bar.addEventListener('wheel', function (e) {
+        if (bar.scrollWidth <= bar.clientWidth + 1) return;
+        if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+        var atStart = e.deltaY < 0 && bar.scrollLeft <= 0;
+        var atEnd = e.deltaY > 0 && bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 1;
+        if (atStart || atEnd) return;
+        e.preventDefault();
+        bar.scrollLeft += e.deltaY;
+      }, { passive: false });
+    }
+
+    function bindDropZone(zone, mode) {
+      if (!zone) return;
+      var dragDepth = 0;
+      function hasFiles(e) {
+        var types = e.dataTransfer && e.dataTransfer.types;
+        if (!types) return false;
+        for (var i = 0; i < types.length; i++) {
+          if (types[i] === 'Files') return true;
+        }
+        return false;
+      }
+      zone.addEventListener('dragenter', function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        dragDepth++;
+        zone.classList.add('is-dragover');
+      });
+      zone.addEventListener('dragover', function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      });
+      zone.addEventListener('dragleave', function () {
+        if (!dragDepth) return;
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) zone.classList.remove('is-dragover');
+      });
+      zone.addEventListener('drop', function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dragDepth = 0;
+        zone.classList.remove('is-dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          handleFiles(e.dataTransfer.files, mode);
+        }
+      });
+    }
+
     el.composeText.addEventListener('input', autoGrow);
     el.composeText.addEventListener('blur', autoGuessPlaces);
+    el.composeText.addEventListener('keydown', function (e) {
+      if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        if (!el.btnSave.disabled) saveCompose();
+      }
+    });
+    el.placeOtherInput.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        if (!el.btnSave.disabled) saveCompose();
+      }
+    });
 
     el.composeCats.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-cat]');
@@ -3547,6 +3995,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var btn = e.target.closest('[data-place]');
       if (btn) togglePlace(btn.getAttribute('data-place'));
     });
+
+    bindHorizWheel(el.composeCats);
+    bindHorizWheel(el.composeLocs);
+    bindDropZone(el.compose);
+    bindDropZone(el.taskSheet, 'task');
 
     el.fileInput.addEventListener('change', function (e) {
       if (e.target.files && e.target.files.length) handleFiles(e.target.files);
@@ -3576,6 +4029,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.btnClearDue.addEventListener('click', function () { el.dueInput.value = ''; });
     el.composeDatePrev.addEventListener('click', function () { state.composeDate = DT.addDays(state.composeDate, -1); updateComposeDate(); });
     el.composeDateNext.addEventListener('click', function () { state.composeDate = DT.addDays(state.composeDate, 1); updateComposeDate(); });
+    bindDatePicker(el.composeDatePicker, function (iso) { state.composeDate = iso; updateComposeDate(); });
+    el.btnComposeToday.addEventListener('click', function () { state.composeDate = DT.todayISO(); updateComposeDate(); });
+    el.btnCancelEdit.addEventListener('click', function () { resetCompose(); toast('已取消编辑'); });
     el.btnSave.addEventListener('click', saveCompose);
 
     el.searchInput.addEventListener('input', function (e) { state.search = e.target.value; renderRecords(); });
@@ -3584,7 +4040,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.recordList.addEventListener('click', function (e) {
       if (e.target.closest('audio')) return;
       var thumb = e.target.closest('[data-img]');
-      if (thumb && !e.target.closest('[data-act]')) { openLightbox(thumb.getAttribute('data-img')); return; }
+      if (thumb && !e.target.closest('[data-act]')) {
+        openLightbox(thumb.getAttribute('data-img'), mediaIdsFromThumb(thumb));
+        return;
+      }
 
       var btn = e.target.closest('[data-act]');
       if (!btn) {
@@ -3652,6 +4111,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     el.reportPrev.addEventListener('click', function () { shiftPeriod(-1); });
     el.reportNext.addEventListener('click', function () { shiftPeriod(1); });
+    bindDatePicker(el.reportDatePicker, function (iso) { state.reportAnchor = iso; renderReport(); });
+    el.btnReportToday.addEventListener('click', function () { state.reportAnchor = DT.todayISO(); renderReport(); });
     el.reportPaper.addEventListener('click', function (e) {
       var b = e.target.closest('[data-jump]');
       if (!b) return;
@@ -3672,6 +4133,12 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.taskAddText.addEventListener('input', function () {
       el.taskAddCount.textContent = el.taskAddText.value.length ? el.taskAddText.value.length + ' 字' : '';
     });
+    el.taskAddText.addEventListener('keydown', function (e) {
+      if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        if (!el.btnTaskAdd.disabled) addTaskUpdate();
+      }
+    });
     el.taskFileInput.addEventListener('change', function (e) {
       if (e.target.files && e.target.files.length) handleFiles(e.target.files, 'task');
       e.target.value = '';
@@ -3687,10 +4154,16 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       renderTaskImages();
     });
     el.btnTaskAdd.addEventListener('click', addTaskUpdate);
-    el.btnCloseTask.addEventListener('click', closeTask);
-    el.taskMask.addEventListener('click', closeTask);
+    el.btnCloseTask.addEventListener('click', function () { closeTask(false); });
+    el.taskMask.addEventListener('click', function () { closeTask(false); });
     el.taskDatePrev.addEventListener('click', function () { state.taskDate = DT.addDays(state.taskDate, -1); updateTaskDate(); });
     el.taskDateNext.addEventListener('click', function () { if (state.taskDate < DT.todayISO()) { state.taskDate = DT.addDays(state.taskDate, 1); updateTaskDate(); } });
+    bindDatePicker(el.taskDatePicker, function (iso) {
+      var today = DT.todayISO();
+      state.taskDate = iso > today ? today : iso;
+      updateTaskDate();
+    });
+    el.btnTaskToday.addEventListener('click', function () { state.taskDate = DT.todayISO(); updateTaskDate(); });
 
     el.taskHead.addEventListener('click', function (e) {
       var b = e.target.closest('[data-tact]');
@@ -3703,8 +4176,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         else { rec.done = !rec.done; rec.doneAt = rec.done ? Date.now() : 0; }
         rec.updatedAt = Date.now();
         DB.putRecord(rec).then(function () { renderTaskHead(rec); refreshAll(); toast('状态已更新'); });
-      } else if (act === 'edit') { startEdit(rec.id); closeTask(); }
-      else if (act === 'share') { openShare(rec.id); }
+      } else if (act === 'edit') {
+        var editId = rec.id;
+        closeTask(false);
+        startEdit(editId);
+      } else if (act === 'share') { openShare(rec.id); }
     });
 
     el.taskTimeline.addEventListener('click', function (e) {
@@ -3723,7 +4199,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return;
       }
       var thumb = e.target.closest('[data-img]');
-      if (thumb) openLightbox(thumb.getAttribute('data-img'));
+      if (thumb) openLightbox(thumb.getAttribute('data-img'), mediaIdsFromThumb(thumb));
     });
 
     function openSettingsSheet() {
@@ -3734,6 +4210,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       renderQuality();
       updateStorageInfo();
       renderCloudUI();
+      pushOverlay('settings', function (fromPop) { closeSettingsSheet(fromPop === true); });
+    }
+
+    function closeSettingsSheet(fromPop) {
+      el.settingsMask.hidden = true;
+      el.settingsSheet.hidden = true;
+      popOverlayUI('settings', fromPop === true);
     }
 
     el.btnSync.addEventListener('click', function () {
@@ -3757,8 +4240,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
 
     el.btnSettings.addEventListener('click', openSettingsSheet);
-    el.btnCloseSettings.addEventListener('click', function () { el.settingsMask.hidden = true; el.settingsSheet.hidden = true; });
-    el.settingsMask.addEventListener('click', function () { el.settingsMask.hidden = true; el.settingsSheet.hidden = true; });
+    el.btnCloseSettings.addEventListener('click', function () { closeSettingsSheet(false); });
+    el.settingsMask.addEventListener('click', function () { closeSettingsSheet(false); });
 
     el.cloudBox.addEventListener('click', function (e) {
       if (e.target.closest('#btnGDriveConnect')) {
@@ -3789,6 +4272,12 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       GDrive.setClientId(el.googleClientIdInput.value);
       toast('已保存 Google Client ID');
     });
+    el.googleClientIdInput.addEventListener('keydown', function (e) {
+      if (!e.isComposing && e.key === 'Enter') {
+        e.preventDefault();
+        el.btnSaveClientId.click();
+      }
+    });
 
     el.catManage.addEventListener('click', function (e) {
       var b = e.target.closest('[data-rmcat]');
@@ -3807,6 +4296,12 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       saveCategories();
       el.newCatInput.value = '';
       renderCatManage(); renderComposeCats(); renderFilterCat();
+    });
+    el.newCatInput.addEventListener('keydown', function (e) {
+      if (!e.isComposing && e.key === 'Enter') {
+        e.preventDefault();
+        el.btnAddCat.click();
+      }
     });
 
     el.btnQuality.addEventListener('click', function () {
@@ -3829,14 +4324,104 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
 
     el.btnSaveHtml.addEventListener('click', saveShareHtml);
-    el.btnCloseShare.addEventListener('click', function () { el.shareMask.hidden = true; el.shareSheet.hidden = true; });
-    el.shareMask.addEventListener('click', function () { el.shareMask.hidden = true; el.shareSheet.hidden = true; });
+    el.btnCloseShare.addEventListener('click', function () { closeShare(false); });
+    el.shareMask.addEventListener('click', function () { closeShare(false); });
     ['optPhotos', 'optUpdates', 'optPlaces', 'optMask'].forEach(function (k) {
       el[k].addEventListener('change', renderSharePreview);
     });
 
+    var lbTouchX = 0, lbTouchY = 0, lbMultiTouch = false, lbJustSwiped = 0;
+    el.lightbox.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { lbMultiTouch = true; return; }
+      lbMultiTouch = false;
+      lbTouchX = e.touches[0].clientX;
+      lbTouchY = e.touches[0].clientY;
+    }, { passive: true });
+    el.lightbox.addEventListener('touchmove', function (e) {
+      if (e.touches.length > 1) lbMultiTouch = true;
+    }, { passive: true });
+    el.lightbox.addEventListener('touchend', function (e) {
+      if (lbMultiTouch || !state.lightboxList || state.lightboxList.length <= 1) return;
+      var t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      var dx = t.clientX - lbTouchX;
+      var dy = t.clientY - lbTouchY;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        lbJustSwiped = Date.now();
+        stepLightbox(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
     el.lightbox.addEventListener('click', function (e) {
-      if (!e.target.closest('.lightbox-media video, .lightbox-media audio')) closeLightbox();
+      if (Date.now() - lbJustSwiped < 350) return;
+      if (e.target.closest('#btnLightboxPrev')) { stepLightbox(-1); return; }
+      if (e.target.closest('#btnLightboxNext')) { stepLightbox(1); return; }
+      if (e.target.closest('#btnLightboxClose')) { closeLightbox(false); return; }
+      if (e.target.closest('#lightboxCount')) return;
+      if (!e.target.closest('.lightbox-media video, .lightbox-media audio')) closeLightbox(false);
+    });
+
+    /* PC 剪贴板粘贴截图/多媒体附件 */
+    document.addEventListener('paste', function (e) {
+      var cd = e.clipboardData;
+      if (!cd) return;
+      var cm = $('#confirmMask');
+      if ((cm && !cm.hidden) || !el.lightbox.hidden || !el.shareSheet.hidden || !el.settingsSheet.hidden) return;
+      var isTaskOpen = !el.taskSheet.hidden;
+      if (!isTaskOpen && state.view !== 'record') return;
+
+      var mediaFiles = [];
+      if (cd.items && cd.items.length) {
+        for (var i = 0; i < cd.items.length; i++) {
+          var it = cd.items[i];
+          if (it.kind === 'file' && /^(image|video|audio)\//.test(it.type || '')) {
+            var f = it.getAsFile();
+            if (f) mediaFiles.push(f);
+          }
+        }
+      } else if (cd.files && cd.files.length) {
+        mediaFiles = Array.prototype.slice.call(cd.files).filter(function (f) {
+          return /^(image|video|audio)\//.test(f.type || '');
+        });
+      }
+      if (!mediaFiles.length) return;
+
+      var plainText = cd.getData('text/plain');
+      var inTextField = !!(e.target && e.target.closest && e.target.closest('textarea, input'));
+      if (inTextField && plainText && plainText.trim()) return;
+
+      e.preventDefault();
+      handleFiles(mediaFiles, isTaskOpen ? 'task' : undefined);
+    });
+
+    /* PC 键盘 Esc 逐层关闭弹窗 & 方向键切图 */
+    document.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      if (!el.lightbox.hidden) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stepLightbox(-1); return; }
+        if (e.key === 'ArrowRight') { e.preventDefault(); stepLightbox(1); return; }
+      }
+      if (e.key === 'Escape' && overlayStack.length) {
+        e.preventDefault();
+        var top = overlayStack[overlayStack.length - 1];
+        top.closeFn(false);
+      }
+    });
+
+    /* 移动端/平板系统侧滑返回手势优先关闭当前抽屉或大图 */
+    window.addEventListener('popstate', function () {
+      if (ignoringPopCount > 0) {
+        ignoringPopCount--;
+        return;
+      }
+      if (!overlayStack.length) return;
+      var top = overlayStack[overlayStack.length - 1];
+      top.closeFn(true);
+    });
+
+    /* 拦截遮罩层触控滚动穿透 */
+    [el.settingsMask, el.taskMask, el.shareMask, $('#confirmMask')].forEach(function (m) {
+      if (m) m.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
     });
 
     function checkAutoResumeSync() {
@@ -3864,21 +4449,26 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el = {
       pageTitle: $('#pageTitle'), headerSub: $('#headerSub'),
       btnSync: $('#btnSync'), syncDot: $('#syncDot'), syncText: $('#syncText'),
-      composeText: $('#composeText'), composeCats: $('#composeCats'), composeLocs: $('#composeLocs'),
+      compose: $('#compose'), composeText: $('#composeText'),
+      composeCats: $('#composeCats'), composeLocs: $('#composeLocs'),
       placeBlock: $('#placeBlock'), placeOtherRow: $('#placeOtherRow'), placeOtherInput: $('#placeOtherInput'),
       composeImages: $('#composeImages'), composeDateLabel: $('#composeDateLabel'),
+      composeDatePicker: $('#composeDatePicker'), btnComposeToday: $('#btnComposeToday'),
       composeDatePrev: $('#composeDatePrev'), composeDateNext: $('#composeDateNext'),
+      editBadge: $('#editBadge'), btnCancelEdit: $('#btnCancelEdit'),
       fileInput: $('#fileInput'), btnTodoToggle: $('#btnTodoToggle'), dueRow: $('#dueRow'),
       dueInput: $('#dueInput'), btnClearDue: $('#btnClearDue'), btnSave: $('#btnSave'),
       recordList: $('#recordList'), searchInput: $('#searchInput'), filterCat: $('#filterCat'),
       todoBody: $('#todoBody'), todoBadge: $('#todoBadge'),
       periodSeg: $('#periodSeg'), reportPrev: $('#reportPrev'), reportNext: $('#reportNext'),
-      reportRange: $('#reportRange'), reportPaper: $('#reportPaper'),
+      reportRange: $('#reportRange'), reportDatePicker: $('#reportDatePicker'),
+      btnReportToday: $('#btnReportToday'), reportPaper: $('#reportPaper'),
       btnCopyReport: $('#btnCopyReport'), btnDownloadReport: $('#btnDownloadReport'),
       taskMask: $('#taskMask'), taskSheet: $('#taskSheet'), taskHead: $('#taskHead'),
       taskTimeline: $('#taskTimeline'), taskAddText: $('#taskAddText'), taskAddImages: $('#taskAddImages'),
       taskAddCount: $('#taskAddCount'), taskFileInput: $('#taskFileInput'), btnTaskAdd: $('#btnTaskAdd'),
       taskDatePrev: $('#taskDatePrev'), taskDateNext: $('#taskDateNext'), taskDateLabel: $('#taskDateLabel'),
+      taskDatePicker: $('#taskDatePicker'), btnTaskToday: $('#btnTaskToday'),
       btnCloseTask: $('#btnCloseTask'), shareMask: $('#shareMask'), shareSheet: $('#shareSheet'),
       sharePreview: $('#sharePreview'), optPhotos: $('#optPhotos'), optUpdates: $('#optUpdates'),
       optPlaces: $('#optPlaces'), optMask: $('#optMask'), btnSaveHtml: $('#btnSaveHtml'),
@@ -3889,8 +4479,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       catManage: $('#catManage'), newCatInput: $('#newCatInput'), btnAddCat: $('#btnAddCat'),
       btnExport: $('#btnExport'), importInput: $('#importInput'), btnClearAll: $('#btnClearAll'),
       storageInfo: $('#storageInfo'), lightbox: $('#lightbox'), lightboxMedia: $('#lightboxMedia'),
+      lightboxCount: $('#lightboxCount'), btnLightboxClose: $('#btnLightboxClose'),
+      btnLightboxPrev: $('#btnLightboxPrev'), btnLightboxNext: $('#btnLightboxNext'),
       toast: $('#toast')
     };
+
+    if (history.state && history.state.cwlOverlay) {
+      try { history.replaceState(null, ''); } catch (e) {}
+    }
 
     loadCategories();
     loadOriginalPhoto();
@@ -3901,6 +4497,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     updatePlaceUI();
     updateComposeDate();
     updateTodoUI();
+    updateEditUI();
     reloadLocalViews().then(function () {
       GDrive.autoInit();
     });
