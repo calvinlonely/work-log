@@ -263,10 +263,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 }
 .audio-pill {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 10px;
   width: 100%;
-  padding: 6px 10px;
+  padding: 7px 10px;
   margin-top: 6px;
   background: var(--brand-soft);
   border: 1px solid rgba(31, 111, 92, .2);
@@ -275,12 +276,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   font-size: 12.5px;
 }
 .audio-pill audio {
-  height: 32px;
-  flex: 1;
+  height: 36px;
+  flex: 1 1 260px;
   min-width: 0;
+  max-width: 100%;
 }
 .audio-name {
-  max-width: 120px;
+  flex: 0 1 auto;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -793,13 +796,52 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 }
 .tl-imgs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
 .tl-imgs .thumb { width: 56px; height: 56px; cursor: zoom-in; }
+.tl-pending {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.tl-pending:empty { display: none; }
+.tl-ops {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.tl-attach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid rgba(31, 111, 92, .24);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--brand-ink);
+  font-size: 12.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: .15s;
+  user-select: none;
+}
+.tl-attach-btn:active { background: var(--brand-soft); }
+.tl-attach-btn.is-busy {
+  opacity: .65;
+  pointer-events: none;
+}
+.tl-item.is-dragover {
+  background: #F0F7F4;
+  border-radius: 10px;
+  outline: 2px dashed var(--brand);
+  outline-offset: 2px;
+}
 .tl-del {
-  margin-top: 6px;
   border: none;
   background: transparent;
   color: var(--ink-3);
   font-size: 12px;
-  padding: 0;
+  padding: 2px 0;
   text-decoration: underline;
 }
 
@@ -1193,13 +1235,17 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
 /* 仅触屏设备（手机 / Android 平板）：扩大隐形触控热区，不改变视觉排版 */
 @media (pointer: coarse) {
-  .rec-more, .tick, .date-step, .rec-expand, .tl-del, .cat-tag button { position: relative; }
+  .rec-more, .tick, .date-step, .rec-expand, .tl-del, .tl-attach-btn, .cat-tag button { position: relative; }
   .rec-more::after { content: ''; position: absolute; inset: -10px -8px; }
   .tick::after { content: ''; position: absolute; inset: -11px; }
   .date-step::after { content: ''; position: absolute; inset: -8px -4px; }
   .thumb-del { width: 24px; height: 24px; font-size: 14px; }
   .thumb-del::after { content: ''; position: absolute; top: -4px; right: -4px; bottom: -12px; left: -12px; }
-  .rec-expand::after, .tl-del::after { content: ''; position: absolute; inset: -8px -10px; }
+  .rec-expand::after { content: ''; position: absolute; inset: -8px -10px; }
+  .tl-ops { gap: 18px; }
+  .tl-attach-btn { padding: 7px 12px; }
+  .tl-attach-btn::after { content: ''; position: absolute; inset: -6px -4px; }
+  .tl-del::after { content: ''; position: absolute; inset: -8px -6px; }
   .cat-tag button::after { content: ''; position: absolute; inset: -8px -6px; }
 }
 
@@ -1224,6 +1270,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   .rec-actions button:hover { color: var(--brand); }
   .rec-actions button.del:hover { color: var(--danger); text-decoration: underline; }
   .rec-expand:hover { opacity: .8; }
+  .tl-attach-btn:hover { background: var(--brand-soft); border-color: rgba(31, 111, 92, .42); }
+  .tl-del:hover { color: var(--danger); }
   .rp-jump:hover { background: var(--brand-soft); border-color: rgba(31, 111, 92, .3); }
   .tab:not(.is-active):hover { color: var(--ink-2); }
   .lb-close:hover, .lb-nav:hover { background: rgba(255, 255, 255, .26); }
@@ -2272,6 +2320,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var inboxFolderId = null;
     var recordsFileId = null;
     var syncing = false;
+    var resyncPending = false;
     var syncStage = '';
     var lastSyncAt = 0;
     var lastInboxCount = 0;
@@ -2438,6 +2487,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       }
       token = null; expiresAt = 0; refreshPromise = null;
       rootFolderId = null; mediaFolderId = null; inboxFolderId = null; recordsFileId = null;
+      resyncPending = false;
       lastError = '';
       if (refreshTimer) clearTimeout(refreshTimer);
       try {
@@ -2792,9 +2842,12 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       return /^audio\/(mpeg|mp3)$/i.test(m) || /\.mp3$/i.test(meta.name || '');
     }
 
-    function syncNow() {
+    function syncNow(opts) {
       if (!token && !wasConnected()) return Promise.resolve(status());
-      if (syncing) return Promise.resolve(status());
+      if (syncing) {
+        if (opts && opts.queueIfBusy) resyncPending = true;
+        return Promise.resolve(status());
+      }
       syncing = true;
       syncStage = '';
       lastError = '';
@@ -3068,9 +3121,16 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           return status();
         })
         .finally(function () {
+          var shouldFollowUp = resyncPending && !lastError;
+          resyncPending = false;
           syncing = false;
           syncStage = '';
           renderCloudUI();
+          if (shouldFollowUp) {
+            setTimeout(function () {
+              syncNow().then(function () { reloadLocalViews(); });
+            }, 150);
+          }
         });
     }
 
@@ -3262,9 +3322,16 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           throw e;
         })
         .finally(function () {
+          var shouldFollowUp = resyncPending && !lastError;
+          resyncPending = false;
           syncing = false;
           syncStage = '';
           renderCloudUI();
+          if (shouldFollowUp) {
+            setTimeout(function () {
+              syncNow().then(function () { reloadLocalViews(); });
+            }, 150);
+          }
         });
     }
 
@@ -3316,6 +3383,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   var VIDEO_TARGET_BPS = 1200000;
   var VIDEO_AUDIO_BPS = 96000;
   var MAX_FILE_MB = 500;
+  var MEDIA_ACCEPT = 'image/*,video/*,audio/*,.m4a,.aac,.wav,.mp3,.ogg,.opus,.flac,.amr,.3gp,.caf';
   var PHOTO_KEY = 'cwl.originalPhoto';
   var LAME_CDN_URLS = [
     'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js',
@@ -3331,6 +3399,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   var toastTimer = null;
   var lameMainPromise = null;
   var mediabunnyPromise = null;
+  var tlSaveChain = Promise.resolve();
 
   var state = {
     records: [],
@@ -3354,6 +3423,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     taskImages: [],
     taskPending: [],
     taskMediaSeq: 0,
+    tlPending: {},
     taskDate: DT.todayISO(),
     originalPhoto: false,
     shareId: null,
@@ -4386,6 +4456,246 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     autoGrow();
   }
 
+  function initialPendingLabel(kind) {
+    if (kind === 'audio') return '录音等待转 MP3…';
+    if (kind === 'video') return state.originalPhoto ? '读取视频…' : '视频等待压缩…';
+    return state.originalPhoto ? '读取照片…' : '压缩照片…';
+  }
+
+  function processMediaItem(it, baseTag, onLabel) {
+    var f = it.file, mime = it.mime, kind = it.kind;
+    var job;
+    if (kind === 'image') {
+      if (onLabel) onLabel((state.originalPhoto ? '读取照片' : '正在压缩照片') + baseTag + '…');
+      job = compressImage(f, mime);
+    } else if (kind === 'audio') {
+      if (onLabel) onLabel('正在转为 MP3' + baseTag + '…');
+      job = convertAudioToMp3(f, mime, function (p) {
+        if (onLabel) onLabel('正在转为 MP3' + baseTag + ' ' + Math.round(p * 100) + '%…');
+      });
+    } else {
+      if (onLabel) onLabel((state.originalPhoto ? '读取视频' : '正在压缩视频') + baseTag + '…');
+      job = compressVideo(f, mime, function (p) {
+        if (onLabel) onLabel('正在压缩视频' + baseTag + ' ' + Math.round(p * 100) + '%…');
+      });
+    }
+    return job.then(function (res) {
+      var outBlob = (res && res.blob) ? res.blob : f;
+      var outMime = (res && res.mime) ? res.mime : (outBlob.type || mime);
+      var outName = (res && res.name) ? res.name : (f.name || (kind === 'audio' ? '现场录音.mp3' : ''));
+      return {
+        id: uuid(),
+        blob: outBlob,
+        kind: kind,
+        name: outName,
+        mime: outMime,
+        converted: !!(res && res.converted),
+        savedBytes: (res && res.savedBytes > 0) ? res.savedBytes : 0
+      };
+    });
+  }
+
+  function makeTlKey(recId, isRoot, upId, upIdx) {
+    if (isRoot) return recId + '::root';
+    if (upId) return recId + '::u:' + upId;
+    return recId + '::i:' + upIdx;
+  }
+
+  function getTlPendingList(tlKey) {
+    return state.tlPending[tlKey] || [];
+  }
+
+  function renderTlPendingHtml(tlKey) {
+    return getTlPendingList(tlKey).map(pendingThumbHtml).join('');
+  }
+
+  function findTlAttrNode(attrName, val) {
+    if (!el.taskTimeline) return null;
+    var nodes = el.taskTimeline.querySelectorAll('[' + attrName + ']');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute(attrName) === val) return nodes[i];
+    }
+    return null;
+  }
+
+  function refreshTlPendingBox(tlKey) {
+    var list = getTlPendingList(tlKey);
+    var box = findTlAttrNode('data-tl-pending', tlKey);
+    if (box) box.innerHTML = list.map(pendingThumbHtml).join('');
+    var btn = findTlAttrNode('data-tl-attach', tlKey);
+    if (btn) {
+      var busy = list.length > 0;
+      btn.classList.toggle('is-busy', busy);
+      var lbl = btn.querySelector('span');
+      if (lbl) lbl.textContent = busy ? '处理中…' : '上传附件';
+    }
+  }
+
+  function updateTlPendingLabel(tlKey, pid, label) {
+    var list = getTlPendingList(tlKey);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === pid) { list[i].label = label; break; }
+    }
+    var box = findTlAttrNode('data-tl-pending', tlKey);
+    var node = box && box.querySelector('[data-pending-id="' + pid + '"] span');
+    if (node) node.textContent = '⏳ ' + label;
+  }
+
+  function removeTlPending(tlKey, pid) {
+    var list = state.tlPending[tlKey];
+    if (!list) return;
+    var next = list.filter(function (p) { return p.id !== pid; });
+    if (next.length) state.tlPending[tlKey] = next;
+    else delete state.tlPending[tlKey];
+    refreshTlPendingBox(tlKey);
+  }
+
+  function attachFilesToTimelineItem(files, targetInfo) {
+    var items = [];
+    Array.prototype.forEach.call(files, function (f) {
+      var mime = inferFileMime(f);
+      if (mime && /^(image|video|audio)\//.test(mime)) {
+        items.push({ file: f, mime: mime, kind: detectMediaKind(mime) });
+      }
+    });
+    if (!items.length) { toast('仅支持照片、视频或音频文件'); return; }
+
+    var skipped = 0;
+    items = items.filter(function (it) {
+      if (it.file.size <= MAX_FILE_MB * 1048576) return true;
+      skipped++; return false;
+    });
+    if (!items.length) { toast('文件超过 ' + MAX_FILE_MB + 'MB，已跳过'); return; }
+
+    var recId = targetInfo.recId;
+    var isRoot = !!targetInfo.isRoot;
+    var upId = targetInfo.upId || '';
+    var upIdx = targetInfo.upIdx;
+    var label = targetInfo.label || (isRoot ? '主记录' : '该条补充');
+    var tlKey = makeTlKey(recId, isRoot, upId, upIdx);
+
+    if (!state.tlPending[tlKey]) state.tlPending[tlKey] = [];
+    var pendingIds = items.map(function (it) {
+      var pid = uuid();
+      state.tlPending[tlKey].push({ id: pid, label: initialPendingLabel(it.kind) });
+      return pid;
+    });
+    refreshTlPendingBox(tlKey);
+
+    var ready = [];
+    var mp3ConvertedCount = 0;
+    var totalSavedBytes = 0;
+    var failedCount = 0;
+    var chain = Promise.resolve();
+
+    items.forEach(function (it, idx) {
+      var pid = pendingIds[idx];
+      chain = chain.then(function () {
+        var baseTag = items.length > 1 ? ' (' + (idx + 1) + '/' + items.length + ')' : '';
+        return processMediaItem(it, baseTag, function (txt) {
+          updateTlPendingLabel(tlKey, pid, txt);
+        }).then(function (out) {
+          ready.push(out);
+          if (out.converted) mp3ConvertedCount++;
+          if (out.savedBytes > 0) totalSavedBytes += out.savedBytes;
+        }).catch(function () {
+          failedCount++;
+        }).then(function () {
+          removeTlPending(tlKey, pid);
+        });
+      });
+    });
+
+    chain.then(function () {
+      if (!ready.length) {
+        toast('附件处理失败，请重试');
+        return;
+      }
+      var savePid = uuid();
+      if (!state.tlPending[tlKey]) state.tlPending[tlKey] = [];
+      state.tlPending[tlKey].push({ id: savePid, label: '正在保存附件…' });
+      refreshTlPendingBox(tlKey);
+
+      tlSaveChain = tlSaveChain.then(function () {
+        return DB.getRecord(recId).then(function (freshRec) {
+          if (!freshRec || freshRec.deleted) {
+            removeTlPending(tlKey, savePid);
+            toast('该记录已删除，附件未保存');
+            return null;
+          }
+          var targetList = null;
+          if (isRoot) {
+            freshRec.imageIds = Array.isArray(freshRec.imageIds) ? freshRec.imageIds : [];
+            targetList = freshRec.imageIds;
+          } else {
+            freshRec.updates = Array.isArray(freshRec.updates) ? freshRec.updates : [];
+            var targetUpd = null;
+            if (upId) {
+              for (var i = 0; i < freshRec.updates.length; i++) {
+                if (freshRec.updates[i] && freshRec.updates[i].id === upId) {
+                  targetUpd = freshRec.updates[i];
+                  break;
+                }
+              }
+            } else if (upIdx >= 0 && upIdx < freshRec.updates.length) {
+              targetUpd = freshRec.updates[upIdx];
+            }
+            if (!targetUpd) {
+              removeTlPending(tlKey, savePid);
+              toast('该条补充已删除，附件未保存');
+              return null;
+            }
+            if (!targetUpd.id) targetUpd.id = uuid();
+            targetUpd.imageIds = Array.isArray(targetUpd.imageIds) ? targetUpd.imageIds : [];
+            targetList = targetUpd.imageIds;
+          }
+
+          var now = Date.now();
+          return Promise.all(ready.map(function (im) {
+            return DB.putImage({
+              id: im.id,
+              recordId: freshRec.id,
+              blob: im.blob,
+              kind: im.kind || 'image',
+              name: im.name || '',
+              mime: im.mime || '',
+              createdAt: now
+            });
+          })).then(function () {
+            ready.forEach(function (im) {
+              if (targetList.indexOf(im.id) === -1) targetList.push(im.id);
+            });
+            freshRec.updatedAt = now;
+            return DB.putRecord(freshRec);
+          }).then(function () {
+            removeTlPending(tlKey, savePid);
+            for (var rIdx = 0; rIdx < state.records.length; rIdx++) {
+              if (state.records[rIdx] && state.records[rIdx].id === freshRec.id) {
+                state.records[rIdx] = freshRec;
+                break;
+              }
+            }
+            if (state.taskId === freshRec.id && el.taskSheet && !el.taskSheet.hidden) {
+              renderTaskTimeline(freshRec);
+            }
+            var notes = [];
+            if (mp3ConvertedCount > 0) notes.push('录音已转 MP3');
+            if (totalSavedBytes >= 10240) notes.push('已省空间 ' + fmtBytes(totalSavedBytes));
+            if (skipped > 0) notes.push('跳过 ' + skipped + ' 个超大文件');
+            if (failedCount > 0) notes.push(failedCount + ' 个处理失败');
+            var st = GDrive.status();
+            var cloudHint = (st.connected || st.wasConnected) ? '，正在同步云盘' : '';
+            toast('已为' + label + '添加 ' + ready.length + ' 个附件' + (notes.length ? '（' + notes.join('，') + '）' : '') + cloudHint);
+            return refreshAll();
+          });
+        });
+      }).catch(function () {
+        removeTlPending(tlKey, savePid);
+        toast('保存附件失败，请重试');
+      });
+    });
+  }
+
   function handleFiles(files, mode) {
     var isTask = mode === 'task';
     var target = isTask ? 'taskImages' : 'composeImages';
@@ -4412,10 +4722,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var batchSeq = state[seqKey];
     var pendingIds = items.map(function (it) {
       var pid = uuid();
-      var initLabel = it.kind === 'audio'
-        ? '录音等待转 MP3…'
-        : (it.kind === 'video' ? (state.originalPhoto ? '读取视频…' : '视频等待压缩…') : (state.originalPhoto ? '读取照片…' : '压缩照片…'));
-      state[pendingKey].push({ id: pid, label: initLabel });
+      state[pendingKey].push({ id: pid, label: initialPendingLabel(it.kind) });
       return pid;
     });
     render();
@@ -4430,41 +4737,22 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var pid = pendingIds[idx];
       chain = chain.then(function () {
         if (state[seqKey] !== batchSeq) return null;
-        var f = it.file, mime = it.mime, kind = it.kind;
         var baseTag = items.length > 1 ? ' (' + (idx + 1) + '/' + items.length + ')' : '';
-        var job;
-
-        if (kind === 'image') {
-          updatePendingLabel(isTask, pid, (state.originalPhoto ? '读取照片' : '正在压缩照片') + baseTag + '…');
-          job = compressImage(f, mime);
-        } else if (kind === 'audio') {
-          updatePendingLabel(isTask, pid, '正在转为 MP3' + baseTag + '…');
-          job = convertAudioToMp3(f, mime, function (p) {
-            updatePendingLabel(isTask, pid, '正在转为 MP3' + baseTag + ' ' + Math.round(p * 100) + '%…');
-          });
-        } else {
-          updatePendingLabel(isTask, pid, (state.originalPhoto ? '读取视频' : '正在压缩视频') + baseTag + '…');
-          job = compressVideo(f, mime, function (p) {
-            updatePendingLabel(isTask, pid, '正在压缩视频' + baseTag + ' ' + Math.round(p * 100) + '%…');
-          });
-        }
-
-        return job.then(function (res) {
+        return processMediaItem(it, baseTag, function (txt) {
+          updatePendingLabel(isTask, pid, txt);
+        }).then(function (out) {
           if (state[seqKey] !== batchSeq) return;
-          var outBlob = (res && res.blob) ? res.blob : f;
-          var outMime = (res && res.mime) ? res.mime : (outBlob.type || mime);
-          var outName = (res && res.name) ? res.name : (f.name || (kind === 'audio' ? '现场录音.mp3' : ''));
           state[target].push({
-            id: uuid(),
-            blob: outBlob,
-            kind: kind,
-            name: outName,
-            mime: outMime,
-            url: URL.createObjectURL(outBlob)
+            id: out.id,
+            blob: out.blob,
+            kind: out.kind,
+            name: out.name,
+            mime: out.mime,
+            url: URL.createObjectURL(out.blob)
           });
           okCount++;
-          if (res && res.converted) mp3ConvertedCount++;
-          if (res && res.savedBytes > 0) totalSavedBytes += res.savedBytes;
+          if (out.converted) mp3ConvertedCount++;
+          if (out.savedBytes > 0) totalSavedBytes += out.savedBytes;
         }).catch(function () {}).then(function () {
           state[pendingKey] = state[pendingKey].filter(function (p) { return p.id !== pid; });
           render();
@@ -4798,6 +5086,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.taskMask.hidden = true;
     el.taskSheet.hidden = true;
     if (el.taskSheet) el.taskSheet.classList.remove('is-dragover');
+    if (el.taskTimeline) {
+      Array.prototype.forEach.call(el.taskTimeline.querySelectorAll('.tl-item.is-dragover'), function (n) {
+        n.classList.remove('is-dragover');
+      });
+    }
     state.taskId = null;
     state.taskMediaSeq++;
     state.taskPending = [];
@@ -4830,13 +5123,27 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   function renderTaskTimeline(rec) {
     var items = [{ id: null, at: rec.createdAt, text: rec.text, imageIds: rec.imageIds || [], first: true }];
     (rec.updates || []).forEach(function (u) { items.push(u); });
+    var attachIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"></path></svg>';
 
     el.taskTimeline.innerHTML = items.map(function (it, i) {
-      return '<div class="tl-item">' +
-        '<div class="tl-time">' + (it.first ? '建立 · ' : '第 ' + i + ' 次补充 · ') + DT.cnDate(it.date || DT.toISO(new Date(it.at))) + ' ' + hhmm(it.at) + '</div>' +
+      var isRoot = !!it.first;
+      var upId = isRoot ? '' : (it.id || '');
+      var upIdx = isRoot ? -1 : (i - 1);
+      var tlKey = makeTlKey(rec.id, isRoot, upId, upIdx);
+      var isBusy = getTlPendingList(tlKey).length > 0;
+      return '<div class="tl-item" data-tl-key="' + esc(tlKey) + '" data-tl-root="' + (isRoot ? '1' : '0') + '" data-up-id="' + esc(upId) + '" data-up-idx="' + upIdx + '">' +
+        '<div class="tl-time">' + (isRoot ? '建立 · ' : '第 ' + i + ' 次补充 · ') + DT.cnDate(it.date || DT.toISO(new Date(it.at))) + ' ' + hhmm(it.at) + '</div>' +
         (it.text ? '<div class="tl-text">' + esc(it.text) + '</div>' : '') +
         renderAttachmentsHtml(it.imageIds) +
-        (it.id ? '<button class="tl-del" data-delup="' + it.id + '">删除这条补充</button>' : '') +
+        '<div class="tl-pending" data-tl-pending="' + esc(tlKey) + '">' + renderTlPendingHtml(tlKey) + '</div>' +
+        '<div class="tl-ops">' +
+        '<label class="tl-attach-btn' + (isBusy ? ' is-busy' : '') + '" data-tl-attach="' + esc(tlKey) + '">' +
+        attachIcon +
+        '<span>' + (isBusy ? '处理中…' : '上传附件') + '</span>' +
+        '<input type="file" class="tl-file-input" accept="' + MEDIA_ACCEPT + '" multiple hidden>' +
+        '</label>' +
+        (!isRoot && it.id ? '<button type="button" class="tl-del" data-delup="' + esc(it.id) + '">删除这条补充</button>' : '') +
+        '</div>' +
         '</div>';
     }).join('');
     hydrateMedia(el.taskTimeline);
@@ -5161,7 +5468,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     return reloadLocalViews().then(function () {
       var st = GDrive.status();
       if (st.connected || st.wasConnected) {
-        return GDrive.syncNow().then(function () {
+        return GDrive.syncNow({ queueIfBusy: true }).then(function () {
           return reloadLocalViews();
         });
       }
@@ -5187,6 +5494,20 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       state.reportAnchor = (DT.fromISO(a).getFullYear() + dir) + '-01-01';
     }
     renderReport();
+  }
+
+  function getTlTargetInfo(itemEl) {
+    if (!itemEl || !state.taskId) return null;
+    var isRoot = itemEl.getAttribute('data-tl-root') === '1';
+    var upId = itemEl.getAttribute('data-up-id') || '';
+    var upIdx = parseInt(itemEl.getAttribute('data-up-idx'), 10);
+    return {
+      recId: state.taskId,
+      isRoot: isRoot,
+      upId: upId,
+      upIdx: isNaN(upIdx) ? -1 : upIdx,
+      label: isRoot ? '主记录' : ('第 ' + (upIdx + 1) + ' 次补充')
+    };
   }
 
   function bind() {
@@ -5228,21 +5549,46 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         }
         return false;
       }
+      function clearTlDrag() {
+        if (mode !== 'task' || !el.taskTimeline) return;
+        Array.prototype.forEach.call(el.taskTimeline.querySelectorAll('.tl-item.is-dragover'), function (n) {
+          n.classList.remove('is-dragover');
+        });
+      }
+      function updateDragHighlight(e) {
+        if (mode === 'task') {
+          var tlItem = e.target && e.target.closest ? e.target.closest('.tl-item[data-tl-key]') : null;
+          if (tlItem) {
+            Array.prototype.forEach.call(el.taskTimeline.querySelectorAll('.tl-item.is-dragover'), function (n) {
+              if (n !== tlItem) n.classList.remove('is-dragover');
+            });
+            tlItem.classList.add('is-dragover');
+            zone.classList.remove('is-dragover');
+            return;
+          }
+          clearTlDrag();
+        }
+        zone.classList.add('is-dragover');
+      }
       zone.addEventListener('dragenter', function (e) {
         if (!hasFiles(e)) return;
         e.preventDefault();
         dragDepth++;
-        zone.classList.add('is-dragover');
+        updateDragHighlight(e);
       });
       zone.addEventListener('dragover', function (e) {
         if (!hasFiles(e)) return;
         e.preventDefault();
         if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        updateDragHighlight(e);
       });
       zone.addEventListener('dragleave', function () {
         if (!dragDepth) return;
         dragDepth = Math.max(0, dragDepth - 1);
-        if (dragDepth === 0) zone.classList.remove('is-dragover');
+        if (dragDepth === 0) {
+          zone.classList.remove('is-dragover');
+          clearTlDrag();
+        }
       });
       zone.addEventListener('drop', function (e) {
         if (!hasFiles(e)) return;
@@ -5250,7 +5596,16 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         e.stopPropagation();
         dragDepth = 0;
         zone.classList.remove('is-dragover');
+        clearTlDrag();
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          if (mode === 'task') {
+            var tlItem = e.target && e.target.closest ? e.target.closest('.tl-item[data-tl-key]') : null;
+            var info = getTlTargetInfo(tlItem);
+            if (info) {
+              attachFilesToTimelineItem(Array.prototype.slice.call(e.dataTransfer.files), info);
+              return;
+            }
+          }
           handleFiles(e.dataTransfer.files, mode);
         }
       });
@@ -5472,18 +5827,45 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       } else if (act === 'share') { openShare(rec.id); }
     });
 
+    el.taskTimeline.addEventListener('change', function (e) {
+      var input = e.target && e.target.closest ? e.target.closest('.tl-file-input') : null;
+      if (!input || !input.files || !input.files.length) return;
+      var info = getTlTargetInfo(input.closest('.tl-item'));
+      var picked = Array.prototype.slice.call(input.files);
+      input.value = '';
+      if (!info) return;
+      attachFilesToTimelineItem(picked, info);
+    });
+
     el.taskTimeline.addEventListener('click', function (e) {
-      if (e.target.closest('audio')) return;
+      if (e.target.closest('audio') || e.target.closest('.tl-attach-btn')) return;
       var del = e.target.closest('[data-delup]');
       if (del) {
         var eid = del.getAttribute('data-delup');
+        var itemEl = del.closest('.tl-item');
+        var tlKey = itemEl ? itemEl.getAttribute('data-tl-key') : '';
+        if (tlKey && getTlPendingList(tlKey).length > 0) {
+          toast('该条补充正在处理附件，请稍候…');
+          return;
+        }
         askConfirm('删除这条进展补充？', '删除确认').then(function (ok) {
           if (!ok) return;
-          var rec = recById(state.taskId);
-          if (!rec) return;
-          rec.updates = (rec.updates || []).filter(function (u) { return u.id !== eid; });
-          rec.updatedAt = Date.now();
-          DB.putRecord(rec).then(function () { renderTaskTimeline(rec); refreshAll(); toast('已删除'); });
+          var recId = state.taskId;
+          if (!recId) return;
+          tlSaveChain = tlSaveChain.then(function () {
+            return DB.getRecord(recId).then(function (rec) {
+              if (!rec || rec.deleted) return;
+              rec.updates = (rec.updates || []).filter(function (u) { return u.id !== eid; });
+              rec.updatedAt = Date.now();
+              return DB.putRecord(rec).then(function () {
+                if (state.taskId === rec.id && el.taskSheet && !el.taskSheet.hidden) {
+                  renderTaskTimeline(rec);
+                }
+                refreshAll();
+                toast('已删除');
+              });
+            });
+          }).catch(function () {});
         });
         return;
       }
