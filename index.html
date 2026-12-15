@@ -1407,8 +1407,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       <p class="hint">照片、视频、现场录音均可上传并同步到 Google Drive 网盘（单个文件上限 500MB）。</p>
       <div class="btn-row">
         <button class="chip-btn" id="btnQuality">媒体画质：省空间（自动压缩）</button>
+        <button class="chip-btn" id="btnOptimizeCloud">优化云端历史媒体</button>
       </div>
-      <p class="hint" id="qualityHint">省空间（推荐）：上传录音自动转为 MP3（语音 64kbps）；照片自动压缩至长边 1440 像素；视频自动硬件加速压缩至 720p MP4（若压缩后体积未减小则自动保留原文件）。</p>
+      <p class="hint" id="qualityHint">省空间（推荐）：本地上传及 Gemini 网盘收件同步时，录音自动转为 MP3（语音 64kbps）；照片自动压缩至长边 1440 像素；视频自动硬件加速压缩至 720p MP4 并原地回写网盘（若体积未减小则自动保留原文件）。</p>
     </div>
 
     <div class="group">
@@ -2271,11 +2272,17 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var inboxFolderId = null;
     var recordsFileId = null;
     var syncing = false;
+    var syncStage = '';
     var lastSyncAt = 0;
     var lastInboxCount = 0;
+    var lastOptSummary = emptyOptSummary();
     var lastError = '';
     var refreshTimer = null;
     var refreshPromise = null;
+
+    function emptyOptSummary() {
+      return { count: 0, audioCount: 0, photoCount: 0, videoCount: 0, savedBytes: 0, failedCount: 0 };
+    }
 
     function wasConnected() {
       try { return localStorage.getItem(CONNECTED_KEY) === 'true'; } catch (e) { return false; }
@@ -2346,8 +2353,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         userName: userName,
         userEmail: userEmail,
         syncing: syncing,
+        syncStage: syncStage,
         lastSyncAt: lastSyncAt,
         lastInboxCount: lastInboxCount,
+        lastOptSummary: Object.assign({}, lastOptSummary),
         error: lastError
       };
     }
@@ -2492,7 +2501,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }
 
     function uploadMultipart(fileId, fileName, parentId, mimeType, bodyContent) {
-      var boundary = '-------cwl_gd_' + Date.now();
+      var boundary = '-------cwl_gd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       var meta = { name: fileName, mimeType: mimeType };
       if (!fileId && parentId) meta.parents = [parentId];
       var url = fileId
@@ -2505,6 +2514,77 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         '\r\n--' + boundary + '--'
       ], { type: 'multipart/related; boundary=' + boundary });
       return apiFetch(url, { method: fileId ? 'PATCH' : 'POST', body: blob }).then(function (r) { return r.json(); });
+    }
+
+    function uploadResumable(fileId, fileName, parentId, mimeType, bodyContent) {
+      var meta = { name: fileName, mimeType: mimeType };
+      if (!fileId && parentId) meta.parents = [parentId];
+      var initUrl = fileId
+        ? 'https://www.googleapis.com/upload/drive/v3/files/' + fileId + '?uploadType=resumable&fields=id,name'
+        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name';
+      var headers = {
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': mimeType
+      };
+      if (bodyContent && typeof bodyContent.size === 'number') {
+        headers['X-Upload-Content-Length'] = String(bodyContent.size);
+      }
+      return apiFetch(initUrl, {
+        method: fileId ? 'PATCH' : 'POST',
+        headers: headers,
+        body: JSON.stringify(meta)
+      }).then(function (res) {
+        var uploadUrl = res.headers && res.headers.get('Location');
+        if (!uploadUrl) throw new Error('Drive 续传地址缺失');
+        return fetch(uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': mimeType },
+          body: bodyContent
+        }).then(function (putRes) {
+          if (!putRes.ok) throw new Error('Drive 上传错误 (' + putRes.status + ')');
+          return putRes.json();
+        });
+      });
+    }
+
+    function uploadFile(fileId, fileName, parentId, mimeType, bodyContent) {
+      var size = (bodyContent && typeof bodyContent.size === 'number')
+        ? bodyContent.size
+        : (typeof bodyContent === 'string' ? bodyContent.length : 0);
+      if (size > 4 * 1024 * 1024) {
+        return uploadResumable(fileId, fileName, parentId, mimeType, bodyContent).catch(function () {
+          return uploadMultipart(fileId, fileName, parentId, mimeType, bodyContent);
+        });
+      }
+      return uploadMultipart(fileId, fileName, parentId, mimeType, bodyContent);
+    }
+
+    function replaceDriveMedia(oldDriveFileId, mid, newMime, newBlob) {
+      var ext = mimeToExt(newMime);
+      var driveName = buildDriveMediaName(mid, ext);
+      return uploadFile(oldDriveFileId, driveName, mediaFolderId, newMime, newBlob)
+        .then(function (f) {
+          return {
+            driveFileId: (f && f.id) || oldDriveFileId,
+            driveName: (f && f.name) || driveName
+          };
+        })
+        .catch(function () {
+          return uploadFile(null, driveName, mediaFolderId, newMime, newBlob).then(function (f) {
+            if (!f || !f.id) throw new Error('网盘替换写入失败');
+            if (oldDriveFileId && oldDriveFileId !== f.id) {
+              apiFetch('https://www.googleapis.com/drive/v3/files/' + oldDriveFileId, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ trashed: true })
+              }).catch(function () {});
+            }
+            return {
+              driveFileId: f.id,
+              driveName: f.name || driveName
+            };
+          });
+        });
     }
 
     function ensureRecordsFile(folderId) {
@@ -2622,6 +2702,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
                       (rec.imageIds || []).forEach(function (mid) {
                         if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
                       });
+                      (rec.updates || []).forEach(function (u) {
+                        (u && Array.isArray(u.imageIds) ? u.imageIds : []).forEach(function (mid) {
+                          if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
+                        });
+                      });
                       handledAny = true;
                     }
                   });
@@ -2642,38 +2727,79 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }
 
     function indexExternalMedia(mFolderId, cloudMedia, neededIds) {
-      var missing = (neededIds || []).filter(function (id) {
-        return id && !(cloudMedia[id] && cloudMedia[id].driveFileId);
+      var missingSet = new Set();
+      (neededIds || []).forEach(function (id) {
+        if (id && !(cloudMedia[id] && cloudMedia[id].driveFileId)) {
+          missingSet.add(id);
+        }
       });
-      if (!missing.length) return Promise.resolve();
+      if (!missingSet.size) return Promise.resolve([]);
       var q = "'" + mFolderId + "' in parents and trashed = false";
-      return apiFetch('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&pageSize=1000&fields=files(id,name,mimeType)')
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          var files = (d && Array.isArray(d.files)) ? d.files : [];
-          files.forEach(function (f) {
-            if (!f.name) return;
-            var dot = f.name.lastIndexOf('.');
-            var base = dot > 0 ? f.name.slice(0, dot) : f.name;
-            if (missing.indexOf(base) !== -1 && !(cloudMedia[base] && cloudMedia[base].driveFileId)) {
-              var mime = f.mimeType || 'application/octet-stream';
-              cloudMedia[base] = {
-                driveFileId: f.id,
-                kind: detectMediaKind(mime),
-                mime: mime,
-                name: f.name
-              };
+      var indexed = [];
+
+      function fetchPage(pageToken, pageNo) {
+        if (!missingSet.size || pageNo > 5) return Promise.resolve(indexed);
+        var url = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+          '&orderBy=createdTime%20desc&pageSize=1000&fields=nextPageToken,files(id,name,mimeType)' +
+          (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+        return apiFetch(url)
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            var files = (d && Array.isArray(d.files)) ? d.files : [];
+            files.forEach(function (f) {
+              if (!f.name) return;
+              var dot = f.name.lastIndexOf('.');
+              var base = dot > 0 ? f.name.slice(0, dot) : f.name;
+              var matchedId = null;
+              if (missingSet.has(base)) matchedId = base;
+              else if (missingSet.has(f.name)) matchedId = f.name;
+              if (matchedId && !(cloudMedia[matchedId] && cloudMedia[matchedId].driveFileId)) {
+                var mime = inferFileMime({ name: f.name, type: f.mimeType || '' }) || f.mimeType || 'application/octet-stream';
+                cloudMedia[matchedId] = {
+                  driveFileId: f.id,
+                  kind: detectMediaKind(mime),
+                  mime: mime,
+                  name: f.name,
+                  external: 1
+                };
+                indexed.push(matchedId);
+                missingSet.delete(matchedId);
+              }
+            });
+            if (missingSet.size && d && d.nextPageToken) {
+              return fetchPage(d.nextPageToken, pageNo + 1);
             }
+            return indexed;
           });
-        }).catch(function () {});
+      }
+
+      return fetchPage('', 1).catch(function () { return indexed; });
+    }
+
+    function resolveDownloadedMime(meta, respType, rawBlob) {
+      if (respType === 'audio/mpeg' || respType === 'audio/mp3') return 'audio/mpeg';
+      var hintType = (respType && respType !== 'application/octet-stream')
+        ? respType
+        : ((meta && meta.mime) || (rawBlob && rawBlob.type) || '');
+      return inferFileMime({ name: (meta && meta.name) || '', type: hintType }) ||
+        hintType ||
+        'application/octet-stream';
+    }
+
+    function isMp3Meta(meta) {
+      if (!meta) return false;
+      var m = String(meta.mime || '').toLowerCase();
+      return /^audio\/(mpeg|mp3)$/i.test(m) || /\.mp3$/i.test(meta.name || '');
     }
 
     function syncNow() {
       if (!token && !wasConnected()) return Promise.resolve(status());
       if (syncing) return Promise.resolve(status());
       syncing = true;
+      syncStage = '';
       lastError = '';
       lastInboxCount = 0;
+      lastOptSummary = emptyOptSummary();
       renderCloudUI();
 
       return ensureValidToken()
@@ -2709,6 +2835,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             /* 自动扫描 inbox 文件夹并合并新待办/进度追加 */
             return processInbox(inboxFolderId, map).then(function (inboxRes) {
               lastInboxCount = inboxRes.count || 0;
+              var inboxNewMediaSet = new Set(inboxRes.newMediaIds || []);
               var merged = Array.from(map.values());
 
               /* 收集所有记录和进展引用的附件 ID，自动补录 AI 直传至 media/ 的附件元数据 */
@@ -2725,86 +2852,208 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
                 });
               });
 
-              return indexExternalMedia(mediaFolderId, cloudMedia, referencedIds).then(function () {
+              return indexExternalMedia(mediaFolderId, cloudMedia, referencedIds).then(function (newlyIndexedIds) {
+                var newlyIndexedSet = new Set(newlyIndexedIds || []);
                 return Promise.all(merged.map(function (r) {
                   r.syncDirty = 0;
                   return DB.putRecordRaw(r);
-                }));
-              }).then(function () {
-                return DB.allImages();
-              }).then(function (localImgs) {
-                /* 上传所有本地未上传的照片、视频、音频至 Google Drive */
-                var upChain = Promise.resolve();
-                localImgs.forEach(function (im) {
-                  if (!im || !im.blob) return;
-                  if (im.driveFileId || (cloudMedia[im.id] && cloudMedia[im.id].driveFileId)) {
-                    if (!im.driveFileId && cloudMedia[im.id]) {
-                      im.driveFileId = cloudMedia[im.id].driveFileId;
-                      DB.putImage(im);
-                    }
-                    return;
-                  }
-                  upChain = upChain.then(function () {
-                    var mime = im.mime || im.blob.type || 'application/octet-stream';
-                    var ext = (mime.split('/')[1] || 'bin').split(';')[0]
-                      .replace('jpeg', 'jpg')
-                      .replace('mpeg', 'mp3')
-                      .replace('quicktime', 'mov')
-                      .replace('x-m4a', 'm4a')
-                      .replace('x-wav', 'wav')
-                      .replace('x-matroska', 'mkv');
-                    return uploadMultipart(null, im.id + '.' + ext, mediaFolderId, mime, im.blob)
-                      .then(function (f) {
-                        im.driveFileId = f.id;
-                        cloudMedia[im.id] = {
-                          driveFileId: f.id,
-                          kind: im.kind || 'image',
-                          mime: mime,
-                          name: im.name || ''
-                        };
-                        return DB.putImage(im);
-                      }).catch(function () {});
+                })).then(function () {
+                  return DB.allImages();
+                }).then(function (localImgs) {
+                  var isColdStart = localRecs.length === 0 && localImgs.length === 0;
+                  var optMode = state.originalPhoto ? 'orig' : 'compact';
+                  var localImgMap = new Map();
+                  localImgs.forEach(function (im) {
+                    if (im && im.id) localImgMap.set(im.id, im);
                   });
-                });
 
-                return upChain.then(function () {
-                  /* 下载云端新增的照片、视频、音频到本地 */
-                  var downChain = Promise.resolve();
-                  Object.keys(cloudMedia).forEach(function (mid) {
-                    var meta = cloudMedia[mid];
-                    if (!meta || !meta.driveFileId) return;
-                    downChain = downChain.then(function () {
-                      return DB.getImage(mid).then(function (ex) {
-                        if (ex && ex.blob) return null;
-                        return apiFetch('https://www.googleapis.com/drive/v3/files/' + meta.driveFileId + '?alt=media')
-                          .then(function (r) { return r.blob(); })
-                          .then(function (blob) {
-                            return DB.putImage({
-                              id: mid,
-                              recordId: '',
-                              blob: blob,
-                              kind: meta.kind || 'image',
-                              mime: meta.mime || blob.type,
-                              name: meta.name || '',
-                              driveFileId: meta.driveFileId,
-                              createdAt: Date.now()
-                            });
-                          }).catch(function () {});
-                      });
+                  /* 上传所有本地未上传的照片、视频、音频至 Google Drive */
+                  var upChain = Promise.resolve();
+                  localImgs.forEach(function (im) {
+                    if (!im || !im.blob) return;
+                    if (im.driveFileId || (cloudMedia[im.id] && cloudMedia[im.id].driveFileId)) {
+                      if (!im.driveFileId && cloudMedia[im.id]) {
+                        im.driveFileId = cloudMedia[im.id].driveFileId;
+                        DB.putImage(im);
+                      }
+                      return;
+                    }
+                    upChain = upChain.then(function () {
+                      var mime = im.mime || im.blob.type || 'application/octet-stream';
+                      var ext = mimeToExt(mime);
+                      return uploadFile(null, buildDriveMediaName(im.id, ext), mediaFolderId, mime, im.blob)
+                        .then(function (f) {
+                          var now = Date.now();
+                          im.driveFileId = f.id;
+                          im.optAt = now;
+                          cloudMedia[im.id] = {
+                            driveFileId: f.id,
+                            kind: im.kind || detectMediaKind(mime),
+                            mime: mime,
+                            name: im.name || '',
+                            optimized: optMode,
+                            optAt: now
+                          };
+                          localImgMap.set(im.id, im);
+                          return DB.putImage(im);
+                        }).catch(function () {});
                     });
                   });
-                  return downChain;
-                }).then(function () {
-                  var activeRecords = merged.filter(function (r) { return !r.deleted; });
-                  var payload = {
-                    app: 'community-work-log',
-                    version: 2,
-                    updatedAt: new Date().toISOString(),
-                    categories: state.categories,
-                    records: activeRecords,
-                    mediaMeta: cloudMedia
-                  };
-                  return uploadMultipart(recordsFileId, DB_FILE_NAME, rootFolderId, 'application/json', JSON.stringify(payload, null, 2));
+
+                  return upChain.then(function () {
+                    /* 下载云端新增的照片、视频、音频到本地；来自 Gemini/外部直传通道的附件自动转 MP3 / 压缩并原地回写网盘 */
+                    var downPlan = [];
+                    var optTotal = 0;
+
+                    Object.keys(cloudMedia).forEach(function (mid) {
+                      var meta = cloudMedia[mid];
+                      if (!meta || !meta.driveFileId) return;
+                      var ex = localImgMap.get(mid) || null;
+                      var needsFreshDownload = !(ex && ex.blob) ||
+                        (ex.driveFileId && ex.driveFileId !== meta.driveFileId) ||
+                        (meta.optAt && (ex.optAt || 0) < meta.optAt);
+                      var isFreshExternal = inboxNewMediaSet.has(mid) || newlyIndexedSet.has(mid) || !!meta.external;
+                      var shouldAutoOptimize = !meta.optimized && (isFreshExternal || (!isColdStart && needsFreshDownload));
+
+                      if (!needsFreshDownload && !shouldAutoOptimize) return;
+                      if (shouldAutoOptimize) optTotal++;
+                      downPlan.push({
+                        mid: mid,
+                        needsFreshDownload: needsFreshDownload,
+                        shouldAutoOptimize: shouldAutoOptimize
+                      });
+                    });
+
+                    var optDone = 0;
+                    var downChain = Promise.resolve();
+                    downPlan.forEach(function (task) {
+                      downChain = downChain.then(function () {
+                        var mid = task.mid;
+                        var meta = cloudMedia[mid];
+                        if (!meta || !meta.driveFileId) return null;
+                        return DB.getImage(mid).then(function (ex) {
+                          var blobPromise;
+                          if (task.needsFreshDownload || !(ex && ex.blob)) {
+                            blobPromise = apiFetch('https://www.googleapis.com/drive/v3/files/' + meta.driveFileId + '?alt=media')
+                              .then(function (r) {
+                                var ct = (r.headers && r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+                                return r.blob().then(function (b) { return { blob: b, contentType: ct }; });
+                              });
+                          } else {
+                            blobPromise = Promise.resolve({
+                              blob: ex.blob,
+                              contentType: ex.mime || (ex.blob && ex.blob.type) || ''
+                            });
+                          }
+
+                          return blobPromise.then(function (dl) {
+                            var rawBlob = dl.blob;
+                            var resolvedMime = resolveDownloadedMime(meta, dl.contentType, rawBlob);
+                            var resolvedKind = /^(audio|video)\//.test(resolvedMime)
+                              ? detectMediaKind(resolvedMime)
+                              : detectMediaKind(resolvedMime, meta.kind);
+
+                            if (!task.shouldAutoOptimize) {
+                              return DB.putImage({
+                                id: mid,
+                                recordId: (ex && ex.recordId) || '',
+                                blob: rawBlob,
+                                kind: resolvedKind,
+                                mime: resolvedMime,
+                                name: meta.name || '',
+                                driveFileId: meta.driveFileId,
+                                optAt: meta.optAt || 0,
+                                createdAt: (ex && ex.createdAt) || Date.now()
+                              });
+                            }
+
+                            optDone++;
+                            syncStage = optTotal > 1 ? ('压缩 ' + optDone + '/' + optTotal) : '优化附件';
+                            renderCloudUI();
+
+                            return optimizeMediaBlob(rawBlob, resolvedMime, meta.name || mid).then(function (opt) {
+                              if (opt.changed) {
+                                return replaceDriveMedia(meta.driveFileId, mid, opt.mime, opt.blob).then(function (rep) {
+                                  var now = Date.now();
+                                  meta.driveFileId = rep.driveFileId;
+                                  meta.kind = opt.kind;
+                                  meta.mime = opt.mime;
+                                  meta.name = opt.name || rep.driveName || meta.name || '';
+                                  meta.optimized = optMode;
+                                  meta.optAt = now;
+                                  delete meta.external;
+
+                                  lastOptSummary.count++;
+                                  lastOptSummary.savedBytes += (opt.savedBytes || 0);
+                                  if (opt.convertedAudio) lastOptSummary.audioCount++;
+                                  if (opt.compressedPhoto) lastOptSummary.photoCount++;
+                                  if (opt.compressedVideo) lastOptSummary.videoCount++;
+
+                                  return DB.putImage({
+                                    id: mid,
+                                    recordId: (ex && ex.recordId) || '',
+                                    blob: opt.blob,
+                                    kind: opt.kind,
+                                    mime: opt.mime,
+                                    name: meta.name,
+                                    driveFileId: meta.driveFileId,
+                                    optAt: now,
+                                    createdAt: (ex && ex.createdAt) || now
+                                  });
+                                }).catch(function () {
+                                  delete meta.external;
+                                  return DB.putImage({
+                                    id: mid,
+                                    recordId: (ex && ex.recordId) || '',
+                                    blob: rawBlob,
+                                    kind: resolvedKind,
+                                    mime: resolvedMime,
+                                    name: meta.name || '',
+                                    driveFileId: meta.driveFileId,
+                                    optAt: meta.optAt || 0,
+                                    createdAt: (ex && ex.createdAt) || Date.now()
+                                  });
+                                });
+                              }
+
+                              meta.kind = opt.kind || resolvedKind;
+                              meta.mime = opt.mime || resolvedMime;
+                              if (!opt.fallback) {
+                                meta.optimized = optMode;
+                              } else {
+                                lastOptSummary.failedCount++;
+                              }
+                              delete meta.external;
+                              return DB.putImage({
+                                id: mid,
+                                recordId: (ex && ex.recordId) || '',
+                                blob: rawBlob,
+                                kind: meta.kind,
+                                mime: meta.mime,
+                                name: meta.name || '',
+                                driveFileId: meta.driveFileId,
+                                optAt: meta.optAt || 0,
+                                createdAt: (ex && ex.createdAt) || Date.now()
+                              });
+                            });
+                          }).catch(function () {});
+                        });
+                      });
+                    });
+                    return downChain;
+                  }).then(function () {
+                    syncStage = '';
+                    var activeRecords = merged.filter(function (r) { return !r.deleted; });
+                    var payload = {
+                      app: 'community-work-log',
+                      version: 2,
+                      updatedAt: new Date().toISOString(),
+                      categories: state.categories,
+                      records: activeRecords,
+                      mediaMeta: cloudMedia
+                    };
+                    return uploadMultipart(recordsFileId, DB_FILE_NAME, rootFolderId, 'application/json', JSON.stringify(payload, null, 2));
+                  });
                 });
               });
             });
@@ -2820,6 +3069,201 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         })
         .finally(function () {
           syncing = false;
+          syncStage = '';
+          renderCloudUI();
+        });
+    }
+
+    function optimizeCloudMedia(onProgress) {
+      if (!token && !wasConnected()) return Promise.reject(new Error('请先连接 Google 网盘'));
+      if (syncing) return Promise.reject(new Error('正在同步中，请稍候…'));
+      syncing = true;
+      syncStage = '扫描中';
+      lastError = '';
+      lastOptSummary = emptyOptSummary();
+      renderCloudUI();
+
+      var optMode = state.originalPhoto ? 'orig' : 'compact';
+      var summary = {
+        total: 0,
+        count: 0,
+        audioCount: 0,
+        photoCount: 0,
+        videoCount: 0,
+        savedBytes: 0,
+        skippedCount: 0,
+        failedCount: 0
+      };
+      var dirtyMeta = {};
+      var dirtyCount = 0;
+
+      function flushMediaMeta() {
+        var keys = Object.keys(dirtyMeta);
+        if (!keys.length) return Promise.resolve();
+        var snapshot = {};
+        keys.forEach(function (k) { snapshot[k] = Object.assign({}, dirtyMeta[k]); });
+        dirtyMeta = {};
+        dirtyCount = 0;
+        return apiFetch('https://www.googleapis.com/drive/v3/files/' + recordsFileId + '?alt=media')
+          .then(function (r) { return r.json(); })
+          .then(function (latest) {
+            var next = (latest && typeof latest === 'object') ? latest : { app: 'community-work-log', version: 2, records: [], mediaMeta: {} };
+            next.mediaMeta = (next.mediaMeta && typeof next.mediaMeta === 'object') ? next.mediaMeta : {};
+            Object.keys(snapshot).forEach(function (k) { next.mediaMeta[k] = snapshot[k]; });
+            next.updatedAt = new Date().toISOString();
+            return uploadMultipart(recordsFileId, DB_FILE_NAME, rootFolderId, 'application/json', JSON.stringify(next, null, 2));
+          });
+      }
+
+      return ensureValidToken()
+        .then(function () { return ensureFolder(FOLDER_NAME, null); })
+        .then(function (rid) {
+          rootFolderId = rid;
+          return Promise.all([
+            ensureFolder(MEDIA_FOLDER_NAME, rid),
+            ensureRecordsFile(rid)
+          ]);
+        })
+        .then(function (res) {
+          mediaFolderId = res[0];
+          recordsFileId = res[1];
+          return apiFetch('https://www.googleapis.com/drive/v3/files/' + recordsFileId + '?alt=media').then(function (r) { return r.json(); });
+        })
+        .then(function (cloudData) {
+          var cloudRecs = (cloudData && Array.isArray(cloudData.records)) ? cloudData.records : [];
+          var cloudMedia = (cloudData && cloudData.mediaMeta) ? cloudData.mediaMeta : {};
+          var activeIds = [];
+          cloudRecs.forEach(function (r) {
+            if (!r || r.deleted) return;
+            (r.imageIds || []).forEach(function (mid) {
+              if (mid && activeIds.indexOf(mid) === -1) activeIds.push(mid);
+            });
+            (r.updates || []).forEach(function (u) {
+              (u && Array.isArray(u.imageIds) ? u.imageIds : []).forEach(function (mid) {
+                if (mid && activeIds.indexOf(mid) === -1) activeIds.push(mid);
+              });
+            });
+          });
+
+          return indexExternalMedia(mediaFolderId, cloudMedia, activeIds).then(function (newlyIndexed) {
+            (newlyIndexed || []).forEach(function (mid) {
+              if (cloudMedia[mid]) dirtyMeta[mid] = cloudMedia[mid];
+            });
+
+            var candidates = activeIds.filter(function (mid) {
+              var meta = cloudMedia[mid];
+              if (!meta || !meta.driveFileId) return false;
+              if (optMode === 'compact') return meta.optimized !== 'compact';
+              var mime = inferFileMime({ name: meta.name || '', type: meta.mime || '' }) || meta.mime || '';
+              var isAudio = meta.kind === 'audio' || /^audio\//.test(mime);
+              return isAudio && !isMp3Meta(meta) && !meta.optimized;
+            });
+
+            summary.total = candidates.length;
+            if (!candidates.length) return flushMediaMeta().then(function () { return summary; });
+
+            var chain = Promise.resolve();
+            candidates.forEach(function (mid, idx) {
+              chain = chain.then(function () {
+                var meta = cloudMedia[mid];
+                if (!meta || !meta.driveFileId) return null;
+                syncStage = '优化 ' + (idx + 1) + '/' + candidates.length;
+                renderCloudUI();
+                if (onProgress) onProgress(idx + 1, candidates.length);
+
+                return DB.getImage(mid).then(function (ex) {
+                  var blobPromise;
+                  if (ex && ex.blob && ex.driveFileId === meta.driveFileId && (!meta.optAt || (ex.optAt || 0) >= meta.optAt)) {
+                    blobPromise = Promise.resolve({
+                      blob: ex.blob,
+                      contentType: ex.mime || (ex.blob && ex.blob.type) || ''
+                    });
+                  } else {
+                    blobPromise = apiFetch('https://www.googleapis.com/drive/v3/files/' + meta.driveFileId + '?alt=media')
+                      .then(function (r) {
+                        var ct = (r.headers && r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+                        return r.blob().then(function (b) { return { blob: b, contentType: ct }; });
+                      });
+                  }
+
+                  return blobPromise.then(function (dl) {
+                    var rawBlob = dl.blob;
+                    var resolvedMime = resolveDownloadedMime(meta, dl.contentType, rawBlob);
+                    var resolvedKind = /^(audio|video)\//.test(resolvedMime)
+                      ? detectMediaKind(resolvedMime)
+                      : detectMediaKind(resolvedMime, meta.kind);
+
+                    return optimizeMediaBlob(rawBlob, resolvedMime, meta.name || mid).then(function (opt) {
+                      if (opt.changed) {
+                        return replaceDriveMedia(meta.driveFileId, mid, opt.mime, opt.blob).then(function (rep) {
+                          var now = Date.now();
+                          meta.driveFileId = rep.driveFileId;
+                          meta.kind = opt.kind;
+                          meta.mime = opt.mime;
+                          meta.name = opt.name || rep.driveName || meta.name || '';
+                          meta.optimized = optMode;
+                          meta.optAt = now;
+                          delete meta.external;
+                          dirtyMeta[mid] = meta;
+                          dirtyCount++;
+
+                          summary.count++;
+                          summary.savedBytes += (opt.savedBytes || 0);
+                          if (opt.convertedAudio) summary.audioCount++;
+                          if (opt.compressedPhoto) summary.photoCount++;
+                          if (opt.compressedVideo) summary.videoCount++;
+
+                          return DB.putImage({
+                            id: mid,
+                            recordId: (ex && ex.recordId) || '',
+                            blob: opt.blob,
+                            kind: opt.kind,
+                            mime: opt.mime,
+                            name: meta.name,
+                            driveFileId: meta.driveFileId,
+                            optAt: now,
+                            createdAt: (ex && ex.createdAt) || now
+                          });
+                        });
+                      }
+
+                      if (!opt.fallback) {
+                        meta.kind = opt.kind || resolvedKind;
+                        meta.mime = opt.mime || resolvedMime;
+                        meta.optimized = optMode;
+                        delete meta.external;
+                        dirtyMeta[mid] = meta;
+                        dirtyCount++;
+                        summary.skippedCount++;
+                      } else {
+                        summary.failedCount++;
+                      }
+                      return null;
+                    });
+                  }).then(function () {
+                    if (dirtyCount >= 5) return flushMediaMeta();
+                    return null;
+                  }).catch(function () {
+                    summary.failedCount++;
+                  });
+                });
+              });
+            });
+
+            return chain.then(function () { return flushMediaMeta(); }).then(function () {
+              lastSyncAt = Date.now();
+              lastOptSummary = Object.assign(emptyOptSummary(), summary);
+              return summary;
+            });
+          });
+        })
+        .catch(function (e) {
+          lastError = e.message || '历史媒体优化出错';
+          throw e;
+        })
+        .finally(function () {
+          syncing = false;
+          syncStage = '';
           renderCloudUI();
         });
     }
@@ -2831,12 +3275,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         scheduleSilentRefresh();
         syncNow().then(function (st) {
           reloadLocalViews();
-          if (st && st.lastInboxCount > 0) toast('同步完成，已自动收件 ' + st.lastInboxCount + ' 项');
+          var msg = formatSyncToast(st, '');
+          if (msg) toast(msg);
         });
       } else if (mode === 'needs_refresh') {
         silentRefresh().then(function (st) {
           reloadLocalViews();
-          if (st && st.lastInboxCount > 0) toast('同步完成，已自动收件 ' + st.lastInboxCount + ' 项');
+          var msg = formatSyncToast(st, '');
+          if (msg) toast(msg);
         }).catch(function () {
           lastError = '登录状态已到期，请点“连接 Google 网盘”重新授权';
           renderCloudUI();
@@ -2851,6 +3297,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       connect: connect,
       disconnect: disconnect,
       syncNow: syncNow,
+      optimizeCloudMedia: optimizeCloudMedia,
       silentRefresh: silentRefresh,
       autoInit: autoInit
     };
@@ -2919,7 +3366,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     t.textContent = msg;
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 2400);
+    var ms = String(msg || '').length > 24 ? 3600 : 2400;
+    toastTimer = setTimeout(function () { t.hidden = true; }, ms);
   }
 
   function loadCategories() {
@@ -2967,6 +3415,44 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     return (ext && EXT_MIME_MAP[ext]) ? EXT_MIME_MAP[ext] : '';
   }
 
+  function mimeToExt(mime) {
+    var raw = String(mime || '').toLowerCase().split(';')[0].trim();
+    if (raw === 'audio/mp4' || raw === 'audio/x-m4a' || raw === 'audio/m4a') return 'm4a';
+    if (raw === 'audio/mpeg' || raw === 'audio/mp3') return 'mp3';
+    if (raw === 'image/jpeg' || raw === 'image/jpg') return 'jpg';
+    if (raw === 'video/quicktime') return 'mov';
+    if (raw === 'audio/wav' || raw === 'audio/x-wav' || raw === 'audio/wave') return 'wav';
+    if (raw === 'video/x-matroska') return 'mkv';
+    if (raw === 'video/x-msvideo') return 'avi';
+    if (raw === 'video/3gpp' || raw === 'audio/3gpp') return '3gp';
+    if (raw === 'audio/x-caf') return 'caf';
+    var sub = (raw.split('/')[1] || 'bin').replace(/^x-/, '');
+    return sub || 'bin';
+  }
+
+  function buildDriveMediaName(mid, newExt) {
+    var idStr = String(mid || '').trim() || 'media';
+    var dot = idStr.lastIndexOf('.');
+    if (dot > 0) {
+      var tail = idStr.slice(dot + 1).toLowerCase();
+      if (EXT_MIME_MAP[tail]) {
+        return idStr.slice(0, dot) + '.' + newExt;
+      }
+    }
+    return idStr + '.' + newExt;
+  }
+
+  function toMediaFile(blob, name, mime) {
+    var safeMime = mime || (blob && blob.type) || 'application/octet-stream';
+    var safeName = String(name || '').trim() || ('media.' + mimeToExt(safeMime));
+    try {
+      return new File([blob], safeName, { type: safeMime });
+    } catch (e) {
+      try { blob.name = safeName; } catch (e2) {}
+      return blob;
+    }
+  }
+
   function replaceFileExt(name, fallbackBase, newExt) {
     var base = String(name || '').trim();
     if (!base) return fallbackBase + '.' + newExt;
@@ -2980,6 +3466,30 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     if (b < 1024) return b + 'B';
     if (b < 1048576) return Math.max(1, Math.round(b / 1024)) + 'KB';
     return (b / 1048576).toFixed(1).replace(/\.0$/, '') + 'MB';
+  }
+
+  function formatOptDetails(opt) {
+    if (!opt) return '';
+    var parts = [];
+    if (opt.audioCount > 0) parts.push('录音已转 MP3');
+    if (opt.photoCount > 0 && opt.videoCount > 0) parts.push('照片与视频已压缩');
+    else if (opt.photoCount > 0) parts.push('照片已压缩');
+    else if (opt.videoCount > 0) parts.push('视频已压缩');
+    if (opt.savedBytes >= 1024) parts.push('省空间 ' + fmtBytes(opt.savedBytes));
+    return parts.join('，');
+  }
+
+  function formatSyncToast(st, fallbackMsg) {
+    var base = '';
+    if (st && st.lastInboxCount > 0) {
+      base = '同步完成，已自动收件 ' + st.lastInboxCount + ' 项';
+    } else if (st && st.lastOptSummary && st.lastOptSummary.count > 0) {
+      base = '同步完成，已优化 ' + st.lastOptSummary.count + ' 个云端附件';
+    } else {
+      return fallbackMsg || '';
+    }
+    var detail = formatOptDetails(st && st.lastOptSummary);
+    return detail ? (base + '（' + detail + '）') : base;
   }
 
   function compressImage(file, mime) {
@@ -3034,7 +3544,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             blob: file,
             mime: inMime,
             name: file.name || '照片.jpg',
-            savedBytes: 0
+            savedBytes: 0,
+            fallback: true
           });
         }
       };
@@ -3044,7 +3555,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           blob: file,
           mime: inMime,
           name: file.name || '照片.jpg',
-          savedBytes: 0
+          savedBytes: 0,
+          fallback: true
         });
       };
       img.src = url;
@@ -3262,7 +3774,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       });
     }
 
-    return file.arrayBuffer().then(function (arrayBuf) {
+    var readBuf = (typeof file.arrayBuffer === 'function')
+      ? file.arrayBuffer()
+      : new Response(file).arrayBuffer();
+    return readBuf.then(function (arrayBuf) {
       var ctx = new AudioCtx();
       return ctx.decodeAudioData(arrayBuf.slice(0)).finally(function () {
         try { ctx.close(); } catch (e) {}
@@ -3330,7 +3845,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         name: file.name || '现场录音',
         converted: false,
         savedBytes: 0,
-        fallback: !isMp3
+        fallback: true
       };
     });
   }
@@ -3353,13 +3868,23 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   function compressVideo(file, mime, onProgress) {
     var inMime = mime || inferFileMime(file) || 'video/mp4';
     var isMp4 = /^video\/mp4$/i.test(inMime) || /\.mp4$/i.test(file.name || '');
-    if (state.originalPhoto || typeof VideoEncoder !== 'function' || typeof VideoDecoder !== 'function') {
+    if (state.originalPhoto) {
       return Promise.resolve({
         blob: file,
         mime: inMime,
         name: file.name || '现场视频.mp4',
         compressed: false,
         savedBytes: 0
+      });
+    }
+    if (typeof VideoEncoder !== 'function' || typeof VideoDecoder !== 'function') {
+      return Promise.resolve({
+        blob: file,
+        mime: inMime,
+        name: file.name || '现场视频.mp4',
+        compressed: false,
+        savedBytes: 0,
+        fallback: true
       });
     }
 
@@ -3478,7 +4003,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         mime: inMime,
         name: file.name || '现场视频',
         compressed: false,
-        savedBytes: 0
+        savedBytes: 0,
+        fallback: true
       };
     });
   }
@@ -3488,6 +4014,78 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     if (/^video\//.test(mime || '')) return 'video';
     if (/^audio\//.test(mime || '')) return 'audio';
     return 'image';
+  }
+
+  function optimizeMediaBlob(blob, mime, name, onProgress) {
+    if (!blob) {
+      return Promise.resolve({
+        blob: blob,
+        mime: mime || '',
+        kind: 'image',
+        name: name || '',
+        changed: false,
+        convertedAudio: false,
+        compressedPhoto: false,
+        compressedVideo: false,
+        savedBytes: 0,
+        fallback: true
+      });
+    }
+    var file = toMediaFile(blob, name, mime);
+    var inMime = mime || inferFileMime(file) || blob.type || 'application/octet-stream';
+    var kind = detectMediaKind(inMime);
+    var job;
+    if (kind === 'audio') {
+      job = convertAudioToMp3(file, inMime, onProgress);
+    } else if (kind === 'video') {
+      job = compressVideo(file, inMime, onProgress);
+    } else if (/^image\//.test(inMime)) {
+      job = compressImage(file, inMime);
+    } else {
+      return Promise.resolve({
+        blob: blob,
+        mime: inMime,
+        kind: kind,
+        name: file.name || name || '',
+        changed: false,
+        convertedAudio: false,
+        compressedPhoto: false,
+        compressedVideo: false,
+        savedBytes: 0,
+        fallback: false
+      });
+    }
+    return job.then(function (res) {
+      var outBlob = (res && res.blob) ? res.blob : file;
+      var changed = outBlob !== file;
+      var outMime = (res && res.mime) ? res.mime : (outBlob.type || inMime);
+      var outName = (res && res.name) ? res.name : (file.name || name || '');
+      return {
+        blob: changed ? outBlob : blob,
+        mime: outMime,
+        kind: kind,
+        name: outName,
+        changed: changed,
+        convertedAudio: !!(kind === 'audio' && res && res.converted && changed),
+        compressedPhoto: !!(kind === 'image' && changed),
+        compressedVideo: !!(kind === 'video' && res && res.compressed && changed),
+        savedBytes: (res && res.savedBytes > 0) ? res.savedBytes : 0,
+        fallback: !!(res && res.fallback)
+      };
+    }).catch(function () {
+      return {
+        blob: blob,
+        mime: inMime,
+        kind: kind,
+        name: file.name || name || '',
+        changed: false,
+        convertedAudio: false,
+        compressedPhoto: false,
+        compressedVideo: false,
+        savedBytes: 0,
+        fallback: true
+      };
+    });
   }
 
   function getMedia(id) {
@@ -4452,7 +5050,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       el.btnSync.classList.toggle('is-busy', st.syncing);
       el.btnSync.classList.toggle('is-warn', !!st.error);
       el.syncDot.className = 'sync-dot ' + (st.connected ? (st.error ? 'warn' : 'on') : '');
-      el.syncText.textContent = st.syncing ? '同步中' : (st.connected ? '已连网盘' : '连网盘');
+      el.syncText.textContent = st.syncing ? (st.syncStage || '同步中') : (st.connected ? '已连网盘' : '连网盘');
+    }
+    if (el.btnOptimizeCloud) {
+      el.btnOptimizeCloud.disabled = st.syncing;
+      el.btnOptimizeCloud.textContent = (st.syncing && st.syncStage)
+        ? ('云端媒体' + st.syncStage + '…')
+        : '优化云端历史媒体';
     }
     if (!el.cloudBox) return;
     if (!st.connected) {
@@ -4469,7 +5073,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         '<div class="cloud-actions"><button class="btn-primary" id="btnGDriveConnect" style="padding:7px 16px;font-size:13.5px;">连接 Google 网盘</button>' + extraBtn + '</div>';
     } else {
       el.cloudBox.innerHTML =
-        '<div class="cloud-who"><b>' + esc(st.userName || 'Google 账号') + '</b><span class="cloud-tag">' + (st.syncing ? '同步中…' : '已连接 · 自动保持') + '</span></div>' +
+        '<div class="cloud-who"><b>' + esc(st.userName || 'Google 账号') + '</b><span class="cloud-tag">' + (st.syncing ? (st.syncStage ? esc(st.syncStage) + '…' : '同步中…') : '已连接 · 自动保持') + '</span></div>' +
         '<div class="cloud-meta">' +
         (st.userEmail ? esc(st.userEmail) + '<br>' : '') +
         '网盘路径：<code>00_待办系统云端库/records.json</code> & <code>media/</code> & <code>inbox/</code>' +
@@ -4528,8 +5132,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.btnQuality.classList.toggle('is-on', state.originalPhoto);
     if (el.qualityHint) {
       el.qualityHint.textContent = state.originalPhoto
-        ? '原画质：照片与视频按原始文件保存不压缩；上传的非 MP3 录音仍会自动转换为高音质 MP3（128kbps）以保证多端播放兼容。'
-        : '省空间（推荐）：上传录音自动转为 MP3（语音 64kbps）；照片自动压缩至长边 1440 像素；视频自动硬件加速压缩至 720p MP4（若压缩后体积未减小则自动保留原文件）。';
+        ? '原画质：照片与视频按原始文件保存不压缩；本地上传及 Gemini 网盘收件的非 MP3 录音仍会自动转换为高音质 MP3（128kbps）以保证多端播放兼容。'
+        : '省空间（推荐）：本地上传及 Gemini 网盘收件同步时，录音自动转为 MP3（语音 64kbps）；照片自动压缩至长边 1440 像素；视频自动硬件加速压缩至 720p MP4 并原地回写网盘（若体积未减小则自动保留原文件）。';
     }
   }
 
@@ -4913,10 +5517,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           if (res && res.error) {
             toast('需要重新授权：' + res.error);
             openSettingsSheet();
-          } else if (res && res.lastInboxCount > 0) {
-            toast('同步完成，已自动收件 ' + res.lastInboxCount + ' 项');
           } else {
-            toast('同步完成');
+            toast(formatSyncToast(res, '同步完成'));
           }
         });
       } else {
@@ -4932,8 +5534,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (e.target.closest('#btnGDriveConnect')) {
         GDrive.connect().then(function (st) {
           reloadLocalViews();
-          if (st && st.lastInboxCount > 0) toast('已连接并自动收件 ' + st.lastInboxCount + ' 项');
-          else toast('已连接 Google Drive：00_待办系统云端库');
+          toast(formatSyncToast(st, '已连接 Google Drive：00_待办系统云端库'));
         }).catch(function (err) {
           toast(err.message);
         });
@@ -4942,8 +5543,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         GDrive.syncNow().then(function (st) {
           reloadLocalViews();
           if (st && st.error) toast('同步异常：' + st.error);
-          else if (st && st.lastInboxCount > 0) toast('同步完成，已自动收件 ' + st.lastInboxCount + ' 项');
-          else toast('已与 Google Drive 同步');
+          else toast(formatSyncToast(st, '已与 Google Drive 同步'));
         });
       }
       if (e.target.closest('#btnGDriveDisconnect')) {
@@ -4994,6 +5594,45 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       try { localStorage.setItem(PHOTO_KEY, state.originalPhoto ? '1' : '0'); } catch (e) {}
       renderQuality();
     });
+
+    if (el.btnOptimizeCloud) {
+      el.btnOptimizeCloud.addEventListener('click', function () {
+        var st = GDrive.status();
+        if (!st.connected && !st.wasConnected) {
+          toast('请先连接 Google 网盘后再优化历史媒体');
+          return;
+        }
+        if (st.syncing) {
+          toast('正在同步中，请稍候…');
+          return;
+        }
+        var confirmMsg = state.originalPhoto
+          ? '当前为「原画质」模式，将只扫描云端非 MP3 历史录音并转为 MP3（照片和视频保持原样）。如需同时压缩历史照片和视频，请先切回「省空间」模式。\n\n确定开始优化？'
+          : '将扫描云端历史附件：把非 MP3 录音转为 MP3，并压缩未压缩的照片与视频，完成后原地更新 Google Drive 文件以节省空间（保留原有记录关联，转换失败则保留原文件）。\n\n确定开始优化？';
+        askConfirm(confirmMsg, '优化云端历史媒体').then(function (ok) {
+          if (!ok) return;
+          toast('正在扫描云端历史媒体…');
+          GDrive.optimizeCloudMedia().then(function (sum) {
+            return reloadLocalViews().then(function () {
+              if (!sum || sum.total === 0) {
+                toast('云端历史媒体均已优化，无需重复处理');
+                return;
+              }
+              if (sum.count > 0) {
+                var detail = formatOptDetails(sum);
+                toast('已优化 ' + sum.count + ' 个历史附件' + (detail ? '（' + detail + '）' : ''));
+              } else if (sum.failedCount > 0) {
+                toast('扫描完成，' + sum.failedCount + ' 个附件暂不支持转换，已保留原文件');
+              } else {
+                toast('扫描完成，历史附件无需压缩');
+              }
+            });
+          }).catch(function (err) {
+            toast((err && err.message) || '历史媒体优化失败');
+          });
+        });
+      });
+    }
 
     el.btnExport.addEventListener('click', exportAll);
     el.importInput.addEventListener('change', function (e) {
@@ -5114,7 +5753,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (st.wasConnected && (!st.connected || st.expiresAt <= Date.now() + 300000)) {
         GDrive.silentRefresh().then(function (res) {
           reloadLocalViews();
-          if (res && res.lastInboxCount > 0) toast('同步完成，已自动收件 ' + res.lastInboxCount + ' 项');
+          var msg = formatSyncToast(res, '');
+          if (msg) toast(msg);
         }).catch(function () {});
       }
     }
@@ -5157,7 +5797,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       btnCloseTask: $('#btnCloseTask'), shareMask: $('#shareMask'), shareSheet: $('#shareSheet'),
       sharePreview: $('#sharePreview'), optPhotos: $('#optPhotos'), optUpdates: $('#optUpdates'),
       optPlaces: $('#optPlaces'), optMask: $('#optMask'), btnSaveHtml: $('#btnSaveHtml'),
-      btnCloseShare: $('#btnCloseShare'), btnQuality: $('#btnQuality'), qualityHint: $('#qualityHint'), cloudBox: $('#cloudBox'),
+      btnCloseShare: $('#btnCloseShare'), btnQuality: $('#btnQuality'), btnOptimizeCloud: $('#btnOptimizeCloud'), qualityHint: $('#qualityHint'), cloudBox: $('#cloudBox'),
       googleClientIdInput: $('#googleClientIdInput'), btnSaveClientId: $('#btnSaveClientId'),
       btnSettings: $('#btnSettings'), btnCloseSettings: $('#btnCloseSettings'),
       settingsMask: $('#settingsMask'), settingsSheet: $('#settingsSheet'),
