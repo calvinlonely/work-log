@@ -968,6 +968,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   margin-top: 6px;
   line-height: 1.7;
 }
+.cloud-warn-note {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: 8px;
+  padding: 6px 9px;
+  margin-top: 8px;
+}
 .cloud-actions {
   display: flex;
   gap: 8px;
@@ -1086,6 +1093,52 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   animation: toastIn .2s;
 }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.sync-warn-pop {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  right: max(14px, calc((100vw - 820px) / 2 + 14px));
+  z-index: 65;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 28px));
+  padding: 10px 10px 10px 12px;
+  border-radius: 12px;
+  background: var(--warn-soft);
+  border: 1px solid rgba(168, 98, 11, .35);
+  color: var(--warn);
+  box-shadow: 0 8px 24px rgba(20, 32, 26, .12);
+  font-size: 13px;
+  line-height: 1.5;
+  animation: syncWarnIn .2s ease-out;
+}
+.sync-warn-pop-icon {
+  flex: none;
+  margin-top: 2px;
+}
+.sync-warn-pop-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+.sync-warn-pop-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -2px -4px 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  opacity: .75;
+}
+.sync-warn-pop-close:active { background: rgba(168, 98, 11, .14); opacity: 1; }
+@keyframes syncWarnIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (min-width: 700px) {
   .view { padding: 0 20px; }
@@ -1235,7 +1288,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
 /* 仅触屏设备（手机 / Android 平板）：扩大隐形触控热区，不改变视觉排版 */
 @media (pointer: coarse) {
-  .rec-more, .tick, .date-step, .rec-expand, .tl-del, .tl-attach-btn, .cat-tag button { position: relative; }
+  .rec-more, .tick, .date-step, .rec-expand, .tl-del, .tl-attach-btn, .cat-tag button, .sync-warn-pop-close { position: relative; }
   .rec-more::after { content: ''; position: absolute; inset: -10px -8px; }
   .tick::after { content: ''; position: absolute; inset: -11px; }
   .date-step::after { content: ''; position: absolute; inset: -8px -4px; }
@@ -1247,6 +1300,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   .tl-attach-btn::after { content: ''; position: absolute; inset: -6px -4px; }
   .tl-del::after { content: ''; position: absolute; inset: -8px -6px; }
   .cat-tag button::after { content: ''; position: absolute; inset: -8px -6px; }
+  .sync-warn-pop-close::after { content: ''; position: absolute; inset: -8px; }
 }
 
 /* 仅真鼠标/触控板设备（PC）：提供精细悬停反馈，触屏端绝不产生粘滞高亮 */
@@ -1254,6 +1308,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   .sync-btn:hover { border-color: #CBD3CC; background: #FAFBF9; }
   .sync-btn.is-ok:hover { background: #DCEAE4; }
   .sync-btn.is-warn:hover { background: #F5E6CB; }
+  .sync-warn-pop-close:hover { background: rgba(168, 98, 11, .12); opacity: 1; }
   .icon-btn:hover { background: rgba(0, 0, 0, .05); color: var(--ink); }
   .cat-chip:not(.is-on):hover { border-color: #C8D1CA; background: var(--line-soft); color: var(--ink); }
   .chip-btn:not(:disabled):hover { border-color: #C8D1CA; background: var(--line-soft); color: var(--ink); }
@@ -1300,6 +1355,16 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     </svg>
   </button>
 </header>
+
+<div class="sync-warn-pop" id="syncWarnPop" role="alert" hidden>
+  <svg class="sync-warn-pop-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path>
+    <path d="M12 9v4"></path>
+    <path d="M12 17h.01"></path>
+  </svg>
+  <span class="sync-warn-pop-text" id="syncWarnText"></span>
+  <button type="button" class="sync-warn-pop-close" id="btnSyncWarnClose" aria-label="关闭提示">×</button>
+</div>
 
 <main id="viewRecord" class="view is-active">
   <section class="compose" id="compose">
@@ -2302,6 +2367,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var DB_FILE_NAME = 'records.json';
     var MEDIA_FOLDER_NAME = 'media';
     var INBOX_FOLDER_NAME = 'inbox';
+    var INBOX_ERROR_FOLDER_NAME = 'error';
     var SCOPE = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile';
 
     var CID_KEY = 'cwl.googleClientId';
@@ -2324,6 +2390,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var syncStage = '';
     var lastSyncAt = 0;
     var lastInboxCount = 0;
+    var lastInboxErrorCount = 0;
+    var lastInboxErrorFiles = [];
     var lastOptSummary = emptyOptSummary();
     var lastError = '';
     var refreshTimer = null;
@@ -2405,6 +2473,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         syncStage: syncStage,
         lastSyncAt: lastSyncAt,
         lastInboxCount: lastInboxCount,
+        lastInboxErrorCount: lastInboxErrorCount,
+        lastInboxErrorFiles: lastInboxErrorFiles.slice(),
         lastOptSummary: Object.assign({}, lastOptSummary),
         error: lastError
       };
@@ -2488,6 +2558,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       token = null; expiresAt = 0; refreshPromise = null;
       rootFolderId = null; mediaFolderId = null; inboxFolderId = null; recordsFileId = null;
       resyncPending = false;
+      lastInboxErrorCount = 0;
+      lastInboxErrorFiles = [];
       lastError = '';
       if (refreshTimer) clearTimeout(refreshTimer);
       try {
@@ -2649,13 +2721,61 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         });
     }
 
+    var SUPPORTED_INBOX_ACTIONS = {
+      create: true,
+      create_record: true,
+      append_update: true,
+      update_update: true,
+      attach_media: true,
+      mark_done: true,
+      complete: true,
+      update_status: true
+    };
+
+    function getNonEmptyStr(v) {
+      if (typeof v === 'string') return v.trim();
+      if (typeof v === 'number' && !isNaN(v)) return String(v);
+      return '';
+    }
+
+    function isPlainObject(v) {
+      return !!(v && typeof v === 'object' && !Array.isArray(v));
+    }
+
+    function dedupeMediaIds(arr) {
+      var out = [];
+      if (!Array.isArray(arr)) return out;
+      arr.forEach(function (v) {
+        var id = getNonEmptyStr(v);
+        if (id && out.indexOf(id) === -1) out.push(id);
+      });
+      return out;
+    }
+
+    function pushUniqueIds(dest, ids) {
+      if (!Array.isArray(dest) || !Array.isArray(ids)) return;
+      ids.forEach(function (mid) {
+        if (mid && dest.indexOf(mid) === -1) dest.push(mid);
+      });
+    }
+
+    function cleanDefinedFields(obj) {
+      var out = {};
+      if (!isPlainObject(obj)) return out;
+      Object.keys(obj).forEach(function (k) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        if (obj[k] !== undefined) out[k] = obj[k];
+      });
+      return out;
+    }
+
     function normalizeInboxRecord(raw) {
       var now = Date.now();
       var isTodo = raw.isTodo !== undefined ? !!raw.isTodo : true;
       var done = raw.done !== undefined ? !!raw.done : !isTodo;
       var places = Array.isArray(raw.places) ? raw.places.slice() : (raw.place ? [raw.place] : []);
       return {
-        id: raw.id || uuid(),
+        id: getNonEmptyStr(raw.id) || uuid(),
         date: raw.date || DT.todayISO(),
         createdAt: raw.createdAt || now,
         updatedAt: raw.updatedAt || now,
@@ -2667,11 +2787,355 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         done: done,
         doneAt: raw.doneAt || (done ? now : 0),
         due: raw.due || null,
-        imageIds: Array.isArray(raw.imageIds) ? raw.imageIds.slice() : [],
+        imageIds: dedupeMediaIds(raw.imageIds),
         updates: Array.isArray(raw.updates) ? raw.updates.slice() : [],
         syncDirty: 0,
         clientUpdatedAt: now
       };
+    }
+
+    function parseInboxItem(item) {
+      if (!isPlainObject(item)) {
+        return { ok: false, reason: '条目不是有效的 JSON 对象' };
+      }
+      if (item.action !== undefined && item.action !== null && typeof item.action !== 'string') {
+        return { ok: false, reason: 'action 字段格式无效' };
+      }
+      var action = typeof item.action === 'string' ? item.action.trim() : '';
+      if (action && !SUPPORTED_INBOX_ACTIONS[action]) {
+        return { ok: false, reason: '不支持的 action 类型：' + action };
+      }
+
+      if (!action || action === 'create' || action === 'create_record') {
+        var src = (action && isPlainObject(item.record) && item.text === undefined && !Array.isArray(item.imageIds))
+          ? item.record
+          : item;
+        if (Object.prototype.hasOwnProperty.call(src, 'id') && !getNonEmptyStr(src.id)) {
+          return { ok: false, reason: '缺少有效的 id 字段' };
+        }
+        if (src.text !== undefined && src.text !== null && typeof src.text !== 'string') {
+          return { ok: false, reason: 'text 字段类型无效' };
+        }
+        if (src.imageIds !== undefined && !Array.isArray(src.imageIds)) {
+          return { ok: false, reason: 'imageIds 字段必须为数组' };
+        }
+        var hasText = typeof src.text === 'string' && src.text.trim().length > 0;
+        var recImgs = dedupeMediaIds(src.imageIds);
+        if (!hasText && !recImgs.length) {
+          return { ok: false, reason: '缺少必需字段（text 或有效 imageIds）' };
+        }
+        return { ok: true, kind: 'create', raw: src, recordId: getNonEmptyStr(src.id) };
+      }
+
+      var targetRecordId = getNonEmptyStr(item.targetRecordId);
+      if (!targetRecordId) {
+        return { ok: false, reason: action + ' 缺少 targetRecordId' };
+      }
+
+      if (action === 'update_update') {
+        if (item.update !== undefined && !isPlainObject(item.update)) {
+          return { ok: false, reason: 'update_update 的 update 字段格式无效' };
+        }
+        var rawUpdate = isPlainObject(item.update) ? item.update : null;
+        var targetUpdateId = getNonEmptyStr(item.updateId) || (rawUpdate ? getNonEmptyStr(rawUpdate.id) : '');
+        if (!targetUpdateId) {
+          return { ok: false, reason: 'update_update 缺少 updateId 或 update.id' };
+        }
+        if (rawUpdate) {
+          if (rawUpdate.text !== undefined && rawUpdate.text !== null && typeof rawUpdate.text !== 'string') {
+            return { ok: false, reason: 'update.text 字段类型无效' };
+          }
+          if (rawUpdate.imageIds !== undefined && !Array.isArray(rawUpdate.imageIds)) {
+            return { ok: false, reason: 'update.imageIds 字段必须为数组' };
+          }
+          var hasUpdFields = (rawUpdate.text !== undefined && rawUpdate.text !== null) ||
+            Array.isArray(rawUpdate.imageIds) ||
+            (rawUpdate.date !== undefined && rawUpdate.date !== null) ||
+            (rawUpdate.at !== undefined && rawUpdate.at !== null) ||
+            Array.isArray(item.imageIds);
+          if (!hasUpdFields) {
+            return { ok: false, reason: 'update_update 缺少可更新的进度字段' };
+          }
+        } else {
+          if (item.text !== undefined && item.text !== null && typeof item.text !== 'string') {
+            return { ok: false, reason: 'text 字段类型无效' };
+          }
+          if (item.imageIds !== undefined && !Array.isArray(item.imageIds)) {
+            return { ok: false, reason: 'imageIds 字段必须为数组' };
+          }
+          if ((item.text === undefined || item.text === null) && !Array.isArray(item.imageIds)) {
+            return { ok: false, reason: 'update_update 缺少 update 对象或有效内容字段' };
+          }
+        }
+        return {
+          ok: true,
+          kind: 'update_update',
+          item: item,
+          targetRecordId: targetRecordId,
+          targetUpdateId: targetUpdateId,
+          rawUpdate: rawUpdate
+        };
+      }
+
+      if (action === 'attach_media') {
+        var rawAttachUpd = isPlainObject(item.update) ? item.update : null;
+        var attachUpdateId = getNonEmptyStr(item.updateId) || (rawAttachUpd ? getNonEmptyStr(rawAttachUpd.id) : '');
+        if (!attachUpdateId) {
+          return { ok: false, reason: 'attach_media 缺少 updateId' };
+        }
+        if (!Array.isArray(item.imageIds)) {
+          return { ok: false, reason: 'attach_media 缺少 imageIds 数组' };
+        }
+        var attachIds = dedupeMediaIds(item.imageIds);
+        if (!attachIds.length) {
+          return { ok: false, reason: 'attach_media 的 imageIds 为空' };
+        }
+        return {
+          ok: true,
+          kind: 'attach_media',
+          item: item,
+          targetRecordId: targetRecordId,
+          targetUpdateId: attachUpdateId,
+          imageIds: attachIds
+        };
+      }
+
+      if (item.update !== undefined && !isPlainObject(item.update)) {
+        return { ok: false, reason: action + ' 的 update 字段格式无效' };
+      }
+      if (item.imageIds !== undefined && !Array.isArray(item.imageIds)) {
+        return { ok: false, reason: action + ' 的 imageIds 字段必须为数组' };
+      }
+      var hasUpdContent = isPlainObject(item.update) && (
+        (typeof item.update.text === 'string' && item.update.text.trim().length > 0) ||
+        dedupeMediaIds(item.update.imageIds).length > 0
+      );
+      var hasTopMedia = dedupeMediaIds(item.imageIds).length > 0;
+      var hasStatusFlag = (typeof item.done === 'boolean' || item.markDone === true);
+
+      if (action === 'append_update' && !hasUpdContent && !hasTopMedia && !hasStatusFlag) {
+        return { ok: false, reason: 'append_update 缺少有效的 update（text 或 imageIds）' };
+      }
+      if (action === 'update_status' && !hasStatusFlag && !hasUpdContent && !hasTopMedia) {
+        return { ok: false, reason: 'update_status 缺少状态或进展更新字段' };
+      }
+
+      return {
+        ok: true,
+        kind: action,
+        item: item,
+        targetRecordId: targetRecordId
+      };
+    }
+
+    function checkInboxItemsTargets(parsedItems, recordMap) {
+      var createdIds = new Set();
+      var addedUpdatesByRec = new Map();
+
+      function addKnownUpdate(recId, updId) {
+        if (!recId || !updId) return;
+        var s = addedUpdatesByRec.get(recId);
+        if (!s) {
+          s = new Set();
+          addedUpdatesByRec.set(recId, s);
+        }
+        s.add(updId);
+      }
+
+      for (var i = 0; i < parsedItems.length; i++) {
+        var p = parsedItems[i];
+        if (p.kind === 'create') {
+          if (p.recordId) {
+            createdIds.add(p.recordId);
+            var rawUpds = Array.isArray(p.raw.updates) ? p.raw.updates : [];
+            rawUpds.forEach(function (u) {
+              var uid = u && getNonEmptyStr(u.id);
+              if (uid) addKnownUpdate(p.recordId, uid);
+            });
+          }
+          continue;
+        }
+
+        var target = recordMap.get(p.targetRecordId);
+        var hasTarget = (target && !target.deleted) || createdIds.has(p.targetRecordId);
+        if (!hasTarget) {
+          return { ok: false, missingTarget: true, reason: '未找到目标记录：' + p.targetRecordId };
+        }
+
+        if (p.kind === 'append_update') {
+          var appUpdId = (p.item.update && getNonEmptyStr(p.item.update.id)) || '';
+          if (appUpdId) addKnownUpdate(p.targetRecordId, appUpdId);
+        } else if (p.kind === 'update_update') {
+          addKnownUpdate(p.targetRecordId, p.targetUpdateId);
+        } else if (p.kind === 'attach_media') {
+          var existingUpds = (target && !target.deleted && Array.isArray(target.updates)) ? target.updates : [];
+          var foundInTarget = existingUpds.some(function (u) { return u && u.id === p.targetUpdateId; });
+          var knownSet = addedUpdatesByRec.get(p.targetRecordId);
+          var foundInBatch = !!(knownSet && knownSet.has(p.targetUpdateId));
+          if (!foundInTarget && !foundInBatch) {
+            return { ok: false, missingTarget: true, reason: '未找到目标进度：' + p.targetUpdateId };
+          }
+        }
+      }
+      return { ok: true };
+    }
+
+    function applyInboxItems(parsedItems, recordMap, newMediaIds) {
+      parsedItems.forEach(function (p) {
+        var now = Date.now();
+
+        if (p.kind === 'create') {
+          var rec = normalizeInboxRecord(p.raw);
+          var ex = recordMap.get(rec.id);
+          if (ex && !ex.deleted) {
+            if ((rec.updatedAt || 0) >= (ex.updatedAt || 0)) {
+              recordMap.set(rec.id, Object.assign({}, ex, rec));
+            }
+          } else {
+            recordMap.set(rec.id, rec);
+          }
+          pushUniqueIds(newMediaIds, rec.imageIds || []);
+          (rec.updates || []).forEach(function (u) {
+            pushUniqueIds(newMediaIds, u && Array.isArray(u.imageIds) ? dedupeMediaIds(u.imageIds) : []);
+          });
+          return;
+        }
+
+        var target = recordMap.get(p.targetRecordId);
+        if (!target || target.deleted) return;
+        var item = p.item;
+
+        if (p.kind === 'update_update') {
+          var rawUpdate = p.rawUpdate;
+          var patch = rawUpdate ? cleanDefinedFields(rawUpdate) : cleanDefinedFields({
+            text: item.text,
+            imageIds: item.imageIds,
+            date: item.date,
+            at: item.at
+          });
+          var explicitImgs = Array.isArray(patch.imageIds)
+            ? dedupeMediaIds(patch.imageIds)
+            : (rawUpdate && Array.isArray(item.imageIds) ? dedupeMediaIds(item.imageIds) : null);
+
+          target.updates = Array.isArray(target.updates) ? target.updates : [];
+          var matchIdx = -1;
+          for (var i = 0; i < target.updates.length; i++) {
+            if (target.updates[i] && target.updates[i].id === p.targetUpdateId) {
+              matchIdx = i;
+              break;
+            }
+          }
+
+          if (matchIdx !== -1) {
+            var oldUpd = target.updates[matchIdx];
+            var oldImgList = Array.isArray(oldUpd.imageIds) ? dedupeMediaIds(oldUpd.imageIds) : [];
+            var oldImgSet = new Set(oldImgList);
+            var nextImgs = explicitImgs !== null ? explicitImgs : oldImgList;
+            var mergedUpd = Object.assign({}, oldUpd, patch, {
+              id: p.targetUpdateId,
+              at: (patch.at !== undefined && patch.at !== null) ? patch.at : (oldUpd.at || now),
+              date: (patch.date !== undefined && patch.date !== null) ? String(patch.date) : (oldUpd.date || DT.todayISO()),
+              text: (patch.text !== undefined && patch.text !== null) ? String(patch.text) : (oldUpd.text || ''),
+              imageIds: nextImgs
+            });
+            target.updates[matchIdx] = mergedUpd;
+            nextImgs.forEach(function (mid) {
+              if (!oldImgSet.has(mid) && newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
+            });
+          } else {
+            /* 未找到对应 updateId 时降级为 append_update 追加到 updates 末尾，避免文件卡死在 inbox */
+            var fallbackImgs = explicitImgs !== null ? explicitImgs : [];
+            var appendedUpd = Object.assign({}, patch, {
+              id: p.targetUpdateId,
+              at: (patch.at !== undefined && patch.at !== null) ? patch.at : now,
+              date: (patch.date !== undefined && patch.date !== null) ? String(patch.date) : DT.todayISO(),
+              text: (patch.text !== undefined && patch.text !== null) ? String(patch.text) : '',
+              imageIds: fallbackImgs
+            });
+            target.updates.push(appendedUpd);
+            pushUniqueIds(newMediaIds, fallbackImgs);
+          }
+
+          if (item.done === true || item.markDone === true) {
+            target.isTodo = true;
+            target.done = true;
+            target.doneAt = item.doneAt || now;
+          } else if (item.done === false) {
+            target.done = false;
+            target.doneAt = 0;
+          }
+          target.updatedAt = Math.max((target.updatedAt || 0) + 1, now);
+          target.clientUpdatedAt = now;
+          return;
+        }
+
+        if (p.kind === 'attach_media') {
+          target.updates = Array.isArray(target.updates) ? target.updates : [];
+          for (var j = 0; j < target.updates.length; j++) {
+            if (target.updates[j] && target.updates[j].id === p.targetUpdateId) {
+              var updEntry = target.updates[j];
+              updEntry.imageIds = Array.isArray(updEntry.imageIds) ? dedupeMediaIds(updEntry.imageIds) : [];
+              p.imageIds.forEach(function (mid) {
+                if (updEntry.imageIds.indexOf(mid) === -1) {
+                  updEntry.imageIds.push(mid);
+                  if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
+                }
+              });
+              break;
+            }
+          }
+          target.updatedAt = Math.max((target.updatedAt || 0) + 1, now);
+          target.clientUpdatedAt = now;
+          return;
+        }
+
+        if (isPlainObject(item.update)) {
+          var updPatch = cleanDefinedFields(item.update);
+          var upd = Object.assign({}, updPatch, {
+            id: getNonEmptyStr(item.update.id) || uuid(),
+            at: item.update.at || now,
+            date: item.update.date || DT.todayISO(),
+            text: item.update.text || '',
+            imageIds: dedupeMediaIds(item.update.imageIds)
+          });
+          target.updates = Array.isArray(target.updates) ? target.updates : [];
+          var existsUpd = target.updates.some(function (u) { return u && u.id === upd.id; });
+          if (!existsUpd) target.updates.push(upd);
+          pushUniqueIds(newMediaIds, upd.imageIds);
+        }
+        var topImgs = dedupeMediaIds(item.imageIds);
+        if (topImgs.length) {
+          target.imageIds = Array.isArray(target.imageIds) ? dedupeMediaIds(target.imageIds) : [];
+          topImgs.forEach(function (mid) {
+            if (target.imageIds.indexOf(mid) === -1) target.imageIds.push(mid);
+            if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
+          });
+        }
+        if (p.kind === 'mark_done' || p.kind === 'complete' || item.done === true || item.markDone === true) {
+          target.isTodo = true;
+          target.done = true;
+          target.doneAt = item.doneAt || now;
+        } else if (item.done === false) {
+          target.done = false;
+          target.doneAt = 0;
+        }
+        target.updatedAt = Math.max((target.updatedAt || 0) + 1, now);
+        target.clientUpdatedAt = now;
+      });
+    }
+
+    function moveFileToInboxError(fileId, fromFolderId, getErrorFolderId) {
+      return getErrorFolderId().then(function (errFolderId) {
+        var url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) +
+          '?addParents=' + encodeURIComponent(errFolderId) +
+          '&removeParents=' + encodeURIComponent(fromFolderId) +
+          '&fields=id,parents';
+        return apiFetch(url, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+      });
     }
 
     function processInbox(folderId, recordMap) {
@@ -2680,100 +3144,167 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         .then(function (r) { return r.json(); })
         .then(function (data) {
           var files = (data && Array.isArray(data.files)) ? data.files : [];
-          if (!files.length) return { count: 0, newMediaIds: [] };
+          if (!files.length) return { count: 0, newMediaIds: [], errorCount: 0, errorFiles: [] };
+
           var count = 0;
           var newMediaIds = [];
-          var chain = Promise.resolve();
+          var errorCount = 0;
+          var errorFiles = [];
+          var fetchedEntries = [];
+          var errorEntries = [];
+          var fetchChain = Promise.resolve();
 
           files.forEach(function (file) {
+            if (!file || !file.id) return;
             if (file.mimeType === 'application/vnd.google-apps.folder') return;
-            chain = chain.then(function () {
-              return apiFetch('https://www.googleapis.com/drive/v3/files/' + file.id + '?alt=media')
-                .then(function (r) { return r.json(); })
-                .then(function (payload) {
-                  var items = Array.isArray(payload)
-                    ? payload
-                    : (payload && Array.isArray(payload.records) ? payload.records : [payload]);
-                  var handledAny = false;
-
-                  items.forEach(function (item) {
-                    if (!item || typeof item !== 'object') return;
-                    var isTargetAction = (item.action === 'append_update' || item.action === 'mark_done' || item.action === 'complete' || item.action === 'update_status');
-                    if (isTargetAction && item.targetRecordId) {
-                      var target = recordMap.get(item.targetRecordId);
-                      if (target && !target.deleted) {
-                        var now = Date.now();
-                        if (item.update && typeof item.update === 'object') {
-                          var upd = {
-                            id: item.update.id || uuid(),
-                            at: item.update.at || now,
-                            date: item.update.date || DT.todayISO(),
-                            text: item.update.text || '',
-                            imageIds: Array.isArray(item.update.imageIds) ? item.update.imageIds.slice() : []
-                          };
-                          target.updates = Array.isArray(target.updates) ? target.updates : [];
-                          var existsUpd = target.updates.some(function (u) { return u.id === upd.id; });
-                          if (!existsUpd) target.updates.push(upd);
-                          if (upd.imageIds.length) {
-                            upd.imageIds.forEach(function (mid) {
-                              if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
-                            });
-                          }
-                        }
-                        if (Array.isArray(item.imageIds) && item.imageIds.length) {
-                          target.imageIds = Array.isArray(target.imageIds) ? target.imageIds : [];
-                          item.imageIds.forEach(function (mid) {
-                            if (target.imageIds.indexOf(mid) === -1) target.imageIds.push(mid);
-                            if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
-                          });
-                        }
-                        if (item.action === 'mark_done' || item.action === 'complete' || item.done === true || item.markDone === true) {
-                          target.isTodo = true;
-                          target.done = true;
-                          target.doneAt = item.doneAt || now;
-                        } else if (item.done === false) {
-                          target.done = false;
-                          target.doneAt = 0;
-                        }
-                        target.updatedAt = Math.max(target.updatedAt || 0, now);
-                        target.clientUpdatedAt = now;
-                        handledAny = true;
-                      }
-                    } else if (item.text || (Array.isArray(item.imageIds) && item.imageIds.length)) {
-                      var rec = normalizeInboxRecord(item);
-                      var ex = recordMap.get(rec.id);
-                      if (ex && !ex.deleted) {
-                        if ((rec.updatedAt || 0) >= (ex.updatedAt || 0)) {
-                          recordMap.set(rec.id, Object.assign({}, ex, rec));
-                        }
-                      } else {
-                        recordMap.set(rec.id, rec);
-                      }
-                      (rec.imageIds || []).forEach(function (mid) {
-                        if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
-                      });
-                      (rec.updates || []).forEach(function (u) {
-                        (u && Array.isArray(u.imageIds) ? u.imageIds : []).forEach(function (mid) {
-                          if (newMediaIds.indexOf(mid) === -1) newMediaIds.push(mid);
-                        });
-                      });
-                      handledAny = true;
-                    }
-                  });
-
-                  if (!handledAny) return null;
-                  count++;
-                  return apiFetch('https://www.googleapis.com/drive/v3/files/' + file.id, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ trashed: true })
-                  }).catch(function () {});
-                }).catch(function () {});
+            if (/^application\/vnd\.google-apps\./.test(file.mimeType || '')) {
+              errorEntries.push({ file: file, reason: '不支持的 Google 文档类型' });
+              return;
+            }
+            fetchChain = fetchChain.then(function () {
+              return apiFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media')
+                .then(function (r) { return r.text(); })
+                .then(function (rawText) {
+                  fetchedEntries.push({ file: file, rawText: rawText });
+                })
+                .catch(function (err) {
+                  /* 网络或接口瞬时异常时不误判为格式错误，留待下次同步重试 */
+                  try { console.warn('[inbox] 读取文件失败，留待下次重试:', file.name, err && err.message); } catch (e) {}
+                });
             });
           });
 
-          return chain.then(function () { return { count: count, newMediaIds: newMediaIds }; });
-        }).catch(function () { return { count: 0, newMediaIds: [] }; });
+          return fetchChain.then(function () {
+            var candidates = [];
+
+            fetchedEntries.forEach(function (entry) {
+              var payload;
+              try {
+                payload = JSON.parse(String(entry.rawText || '').replace(/^\uFEFF/, ''));
+              } catch (parseErr) {
+                errorEntries.push({ file: entry.file, reason: 'JSON 解析失败' });
+                return;
+              }
+
+              if (payload === null || typeof payload !== 'object') {
+                errorEntries.push({ file: entry.file, reason: 'JSON 根节点不是对象或数组' });
+                return;
+              }
+
+              var items;
+              if (Array.isArray(payload)) {
+                items = payload;
+              } else if (Object.prototype.hasOwnProperty.call(payload, 'records')) {
+                if (!Array.isArray(payload.records)) {
+                  errorEntries.push({ file: entry.file, reason: 'records 字段不是数组' });
+                  return;
+                }
+                items = payload.records;
+              } else {
+                items = [payload];
+              }
+
+              if (!items.length) {
+                errorEntries.push({ file: entry.file, reason: 'JSON 内容为空' });
+                return;
+              }
+
+              var parsedItems = [];
+              var schemaError = '';
+              for (var i = 0; i < items.length; i++) {
+                var check = parseInboxItem(items[i]);
+                if (!check.ok) {
+                  schemaError = check.reason;
+                  break;
+                }
+                parsedItems.push(check);
+              }
+              if (schemaError) {
+                errorEntries.push({ file: entry.file, reason: schemaError });
+                return;
+              }
+
+              candidates.push({ file: entry.file, parsedItems: parsedItems, lastReason: '' });
+            });
+
+            /* 顺序执行并在同批次内自动重试依赖前置记录/进度的增量指令 */
+            var succeededEntries = [];
+            var pending = candidates;
+            var maxPasses = 4;
+            for (var pass = 0; pass < maxPasses && pending.length; pass++) {
+              var nextPending = [];
+              var progressed = false;
+              for (var k = 0; k < pending.length; k++) {
+                var cand = pending[k];
+                var targetCheck = checkInboxItemsTargets(cand.parsedItems, recordMap);
+                if (targetCheck.ok) {
+                  applyInboxItems(cand.parsedItems, recordMap, newMediaIds);
+                  succeededEntries.push(cand);
+                  progressed = true;
+                } else {
+                  cand.lastReason = targetCheck.reason;
+                  nextPending.push(cand);
+                }
+              }
+              pending = nextPending;
+              if (!progressed) break;
+            }
+
+            pending.forEach(function (cand) {
+              errorEntries.push({ file: cand.file, reason: cand.lastReason || '未找到目标记录或进度' });
+            });
+
+            var errorFolderPromise = null;
+            function getErrorFolderId() {
+              if (!errorFolderPromise) {
+                errorFolderPromise = ensureFolder(INBOX_ERROR_FOLDER_NAME, folderId).catch(function (err) {
+                  errorFolderPromise = null;
+                  throw err;
+                });
+              }
+              return errorFolderPromise;
+            }
+
+            var finalizeChain = Promise.resolve();
+
+            succeededEntries.forEach(function (entry) {
+              count++;
+              finalizeChain = finalizeChain.then(function () {
+                return apiFetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(entry.file.id), {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ trashed: true })
+                }).catch(function () {});
+              });
+            });
+
+            errorEntries.forEach(function (entry) {
+              finalizeChain = finalizeChain.then(function () {
+                return moveFileToInboxError(entry.file.id, folderId, getErrorFolderId).then(function () {
+                  errorCount++;
+                  errorFiles.push({
+                    name: entry.file.name || entry.file.id,
+                    reason: entry.reason || '格式异常'
+                  });
+                  try { console.warn('[inbox] 异常文件已移至 inbox/error:', entry.file.name, entry.reason); } catch (e) {}
+                }).catch(function (err) {
+                  try { console.warn('[inbox] 移动异常文件至 inbox/error 失败:', entry.file.name, err && err.message); } catch (e) {}
+                });
+              });
+            });
+
+            return finalizeChain.then(function () {
+              return {
+                count: count,
+                newMediaIds: newMediaIds,
+                errorCount: errorCount,
+                errorFiles: errorFiles
+              };
+            });
+          });
+        }).catch(function () {
+          return { count: 0, newMediaIds: [], errorCount: 0, errorFiles: [] };
+        });
     }
 
     function indexExternalMedia(mFolderId, cloudMedia, neededIds) {
@@ -2852,6 +3383,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       syncStage = '';
       lastError = '';
       lastInboxCount = 0;
+      lastInboxErrorCount = 0;
+      lastInboxErrorFiles = [];
       lastOptSummary = emptyOptSummary();
       renderCloudUI();
 
@@ -2885,9 +3418,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
               }
             });
 
-            /* 自动扫描 inbox 文件夹并合并新待办/进度追加 */
+            /* 自动扫描 inbox 文件夹并合并新待办/进度更新/附件补传，隔离异常文件 */
             return processInbox(inboxFolderId, map).then(function (inboxRes) {
               lastInboxCount = inboxRes.count || 0;
+              lastInboxErrorCount = inboxRes.errorCount || 0;
+              lastInboxErrorFiles = Array.isArray(inboxRes.errorFiles) ? inboxRes.errorFiles.slice() : [];
               var inboxNewMediaSet = new Set(inboxRes.newMediaIds || []);
               var merged = Array.from(map.values());
 
@@ -3126,6 +3661,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           syncing = false;
           syncStage = '';
           renderCloudUI();
+          if (lastInboxErrorCount > 0 && typeof showSyncWarn === 'function') {
+            showSyncWarn('有 ' + lastInboxErrorCount + ' 个收件箱文件格式异常，已移至 inbox/error');
+          }
           if (shouldFollowUp) {
             setTimeout(function () {
               syncNow().then(function () { reloadLocalViews(); });
@@ -3397,6 +3935,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   var el = {};
   var urlCache = new Map();
   var toastTimer = null;
+  var syncWarnTimer = null;
   var lameMainPromise = null;
   var mediabunnyPromise = null;
   var tlSaveChain = Promise.resolve();
@@ -3438,6 +3977,27 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     clearTimeout(toastTimer);
     var ms = String(msg || '').length > 24 ? 3600 : 2400;
     toastTimer = setTimeout(function () { t.hidden = true; }, ms);
+  }
+
+  function hideSyncWarn() {
+    clearTimeout(syncWarnTimer);
+    syncWarnTimer = null;
+    if (el.syncWarnPop) el.syncWarnPop.hidden = true;
+  }
+
+  function showSyncWarn(msg) {
+    if (!msg) return;
+    if (!el.syncWarnPop || !el.syncWarnText) {
+      toast(msg);
+      return;
+    }
+    el.syncWarnText.textContent = msg;
+    el.syncWarnPop.hidden = false;
+    clearTimeout(syncWarnTimer);
+    syncWarnTimer = setTimeout(function () {
+      if (el.syncWarnPop) el.syncWarnPop.hidden = true;
+      syncWarnTimer = null;
+    }, 8000);
   }
 
   function loadCategories() {
@@ -5353,11 +5913,15 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   function renderCloudUI() {
     var st = GDrive.status();
     if (el.btnSync) {
-      el.btnSync.classList.toggle('is-ok', st.connected && !st.syncing && !st.error);
+      var hasInboxWarn = !st.syncing && !st.error && (st.lastInboxErrorCount > 0);
+      var hasWarn = !!st.error || hasInboxWarn;
+      el.btnSync.classList.toggle('is-ok', st.connected && !st.syncing && !hasWarn);
       el.btnSync.classList.toggle('is-busy', st.syncing);
-      el.btnSync.classList.toggle('is-warn', !!st.error);
-      el.syncDot.className = 'sync-dot ' + (st.connected ? (st.error ? 'warn' : 'on') : '');
-      el.syncText.textContent = st.syncing ? (st.syncStage || '同步中') : (st.connected ? '已连网盘' : '连网盘');
+      el.btnSync.classList.toggle('is-warn', hasWarn);
+      el.syncDot.className = 'sync-dot ' + (st.connected ? (hasWarn ? 'warn' : 'on') : '');
+      el.syncText.textContent = st.syncing
+        ? (st.syncStage || '同步中')
+        : (st.connected ? (hasInboxWarn ? ('收件异常(' + st.lastInboxErrorCount + ')') : '已连网盘') : '连网盘');
     }
     if (el.btnOptimizeCloud) {
       el.btnOptimizeCloud.disabled = st.syncing;
@@ -5366,6 +5930,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         : '优化云端历史媒体';
     }
     if (!el.cloudBox) return;
+    var inboxWarnHtml = '';
+    if (st.lastInboxErrorCount > 0) {
+      var errNames = (st.lastInboxErrorFiles || []).map(function (f) { return f && f.name ? f.name : ''; }).filter(Boolean);
+      inboxWarnHtml = '<p class="cloud-meta cloud-warn-note">有 ' + st.lastInboxErrorCount + ' 个收件箱文件格式异常，已移至 <code>inbox/error</code>' +
+        (errNames.length ? '（' + esc(errNames.slice(0, 3).join('、')) + (errNames.length > 3 ? ' 等' : '') + '）' : '') +
+        '</p>';
+    }
     if (!st.connected) {
       var tagHtml = st.wasConnected
         ? '<span class="cloud-tag warn">令牌待续期</span>'
@@ -5377,6 +5948,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         '<div class="cloud-who"><b>' + esc(st.userName || st.userEmail || '未连接 Google Drive') + '</b>' + tagHtml + '</div>' +
         '<p class="cloud-meta">连接后，所有记录与照片、视频、音频都会自动备份至 Google Drive 的 <code>00_待办系统云端库</code>，到期前会自动无感续期。</p>' +
         (st.error ? '<p class="cloud-meta" style="color:var(--danger)">' + esc(st.error) + '</p>' : '') +
+        inboxWarnHtml +
         '<div class="cloud-actions"><button class="btn-primary" id="btnGDriveConnect" style="padding:7px 16px;font-size:13.5px;">连接 Google 网盘</button>' + extraBtn + '</div>';
     } else {
       el.cloudBox.innerHTML =
@@ -5387,6 +5959,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         (st.lastSyncAt ? '<br>上次同步：' + hhmm(st.lastSyncAt) : '') +
         '</div>' +
         (st.error ? '<p class="cloud-meta" style="color:var(--danger)">' + esc(st.error) + '</p>' : '') +
+        inboxWarnHtml +
         '<div class="cloud-actions">' +
         '<button class="chip-btn" id="btnGDriveSync"' + (st.syncing ? ' disabled' : '') + '>立即同步</button>' +
         '<button class="chip-btn danger" id="btnGDriveDisconnect">断开连接</button>' +
@@ -5908,6 +6481,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       }
     });
 
+    if (el.btnSyncWarnClose) {
+      el.btnSyncWarnClose.addEventListener('click', hideSyncWarn);
+    }
+
     el.btnSettings.addEventListener('click', openSettingsSheet);
     el.btnCloseSettings.addEventListener('click', function () { closeSettingsSheet(false); });
     el.settingsMask.addEventListener('click', function () { closeSettingsSheet(false); });
@@ -5930,6 +6507,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       }
       if (e.target.closest('#btnGDriveDisconnect')) {
         GDrive.disconnect();
+        hideSyncWarn();
         renderCloudUI();
         toast('已断开 Google Drive 连接');
       }
@@ -6156,6 +6734,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el = {
       pageTitle: $('#pageTitle'), headerSub: $('#headerSub'),
       btnSync: $('#btnSync'), syncDot: $('#syncDot'), syncText: $('#syncText'),
+      syncWarnPop: $('#syncWarnPop'), syncWarnText: $('#syncWarnText'), btnSyncWarnClose: $('#btnSyncWarnClose'),
       compose: $('#compose'), composeText: $('#composeText'),
       composeCats: $('#composeCats'), composeLocs: $('#composeLocs'),
       placeBlock: $('#placeBlock'), placeOtherRow: $('#placeOtherRow'), placeOtherInput: $('#placeOtherInput'),
