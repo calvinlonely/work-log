@@ -1749,20 +1749,96 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 .cat-tag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  min-height: 36px;
   background: var(--card-sub);
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 5px 8px 5px 11px;
+  padding: 4px 8px 4px 11px;
   font-size: 13px;
+  color: var(--ink);
 }
-.cat-tag button {
+.cat-tag-label {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 2px 4px;
+  min-height: 28px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.cat-tag-edit-icon {
+  opacity: .55;
+  flex: none;
+}
+.cat-tag .cat-tag-del {
   border: none;
   background: transparent;
   color: var(--ink-3);
   font-size: 16px;
   line-height: 1;
-  padding: 0 2px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.cat-tag .cat-tag-del:active { background: var(--line-soft); color: var(--danger); }
+.cat-tag.is-locked {
+  background: var(--line-soft);
+  border-style: dashed;
+  color: var(--ink-2);
+  padding-right: 10px;
+}
+.cat-tag-lock {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-left: 2px;
+}
+.cat-tag.is-editing {
+  width: 100%;
+  background: var(--card);
+  border-color: var(--brand);
+  padding: 5px 7px;
+  gap: 6px;
+}
+.cat-tag-input {
+  flex: 1;
+  min-width: 80px;
+  border: 1px solid var(--line);
+  background: var(--card-sub);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 13.5px;
+  outline: none;
+}
+.cat-tag-input:focus { border-color: var(--brand); background: var(--card); }
+.cat-tag-ok {
+  border: none;
+  background: var(--brand);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 11px;
+  min-height: 32px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.cat-tag-cancel {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-height: 32px;
+  font-size: 12.5px;
 }
 .add-cat { display: flex; gap: 8px; margin-top: 12px; }
 .add-cat input {
@@ -2524,7 +2600,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         <div class="compose-images" id="composeImages"></div>
 
         <div class="field-section">
-          <div class="field-label">工作类别<span class="req">单选 · 选 12345工单默认 +5 天截止</span></div>
+          <div class="field-label">工作类别<span class="req">可多选 · 选 12345工单默认 +5 天截止</span></div>
           <div class="compose-cats" id="composeCats"></div>
         </div>
 
@@ -2652,10 +2728,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     <div class="group">
       <h3>工作类别</h3>
+      <p class="hint" style="margin-top:0">点击名称可重命名，新增类别会自动排在「其他」之前；修改仅更新选项列表，不影响历史记录。</p>
       <div id="catManage" class="cat-manage"></div>
       <div class="add-cat">
         <input type="text" id="newCatInput" placeholder="新增类别，如 志愿服务" maxlength="10">
-        <button class="chip-btn" id="btnAddCat">添加</button>
+        <button type="button" class="chip-btn" id="btnAddCat">添加</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>常用地点</h3>
+      <p class="hint" style="margin-top:0">点击名称可重命名，新增地点会自动排在「其他」之前；修改仅更新选项列表，不影响历史记录。</p>
+      <div id="placeManage" class="cat-manage"></div>
+      <div class="add-cat">
+        <input type="text" id="newPlaceInput" placeholder="新增地点，如 六里5栋" maxlength="16">
+        <button type="button" class="chip-btn" id="btnAddPlace">添加</button>
       </div>
     </div>
 
@@ -3001,8 +3088,42 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     return null;
   }
 
-  var OTHER_PLACE = '其他';
-  function guessPlaces(text) {
+  var OTHER_OPTION = '其他';
+  var OTHER_PLACE = OTHER_OPTION;
+
+  function normalizeOptionList(list, fallback) {
+    var src = (Array.isArray(list) && list.length) ? list : (Array.isArray(fallback) ? fallback : []);
+    var out = [];
+    src.forEach(function (item) {
+      var v = String(item == null ? '' : item).trim();
+      if (!v || v === OTHER_OPTION) return;
+      if (out.indexOf(v) === -1) out.push(v);
+    });
+    out.push(OTHER_OPTION);
+    return out;
+  }
+
+  function categoryLabels(rec) {
+    var out = [];
+    if (rec && Array.isArray(rec.categories) && rec.categories.length) {
+      rec.categories.forEach(function (c) {
+        var v = String(c == null ? '' : c).trim();
+        if (v && out.indexOf(v) === -1) out.push(v);
+      });
+    }
+    if (!out.length && rec && rec.category) {
+      var single = String(rec.category).trim();
+      if (single) out.push(single);
+    }
+    return out;
+  }
+
+  function categoryText(rec, sep) {
+    var a = categoryLabels(rec);
+    return a.length ? a.join(sep || '、') : '未分类';
+  }
+
+  function guessPlaces(text, availablePlaces) {
     if (!text) return [];
     var hits = [];
     for (var n = 2; n <= 4; n++) {
@@ -3010,6 +3131,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (re.test(text)) hits.push('六里' + n + '栋');
     }
     if (/街道|办事处/.test(text)) hits.push('街道');
+    if (Array.isArray(availablePlaces)) {
+      availablePlaces.forEach(function (p) {
+        var v = String(p == null ? '' : p).trim();
+        if (!v || v === OTHER_PLACE) return;
+        if (text.indexOf(v) !== -1 && hits.indexOf(v) === -1) hits.push(v);
+      });
+    }
     return hits;
   }
 
@@ -3038,6 +3166,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
   var Parser = {
     guessCategory: guessCategory, detectDue: detectDue, guessPlaces: guessPlaces,
+    normalizeOptionList: normalizeOptionList, categoryLabels: categoryLabels, categoryText: categoryText,
     placeLabels: placeLabels, placeText: placeText, maskPrivate: maskPrivate
   };
 
@@ -3139,9 +3268,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
       var updPhotoTotal = progress.reduce(function (n, p) { return n + ((p.u.imageIds && p.u.imageIds.length) || 0); }, 0);
       var catCount = {};
-      function countCat(c) { catCount[c] = (catCount[c] || 0) + 1; }
-      asc.forEach(function (r) { countCat(r.category || '未分类'); });
-      progress.forEach(function (p) { countCat(p.rec.category || '未分类'); });
+      function countCatsOf(rec) {
+        var cs = Parser.categoryLabels(rec);
+        if (!cs.length) cs = ['未分类'];
+        cs.forEach(function (c) { catCount[c] = (catCount[c] || 0) + 1; });
+      }
+      asc.forEach(countCatsOf);
+      progress.forEach(function (p) { countCatsOf(p.rec); });
       var catOrder = categories.filter(function (c) { return catCount[c]; });
       Object.keys(catCount).forEach(function (c) { if (catOrder.indexOf(c) === -1) catOrder.push(c); });
 
@@ -3190,17 +3323,23 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (period === 'day' || period === 'week') {
         asc.forEach(function (r) {
           sections.push({
-            cat: r.category || '未分类', date: r.date, text: r.text || '（仅附件）',
+            cat: Parser.categoryText(r), date: r.date, text: r.text || '（仅附件）',
             photos: mediaCountOf(r), todo: r.isTodo, done: r.done, loc: Parser.placeText(r),
             upd: (r.updates && r.updates.length) || 0, lastUpdAt: lastUpdateAt(r)
           });
         });
       } else {
         catOrder.forEach(function (c) {
-          var list = asc.filter(function (r) { return (r.category || '未分类') === c; });
+          var list = asc.filter(function (r) {
+            var cs = Parser.categoryLabels(r);
+            return (cs[0] || '未分类') === c;
+          });
           list.slice(0, 40).forEach(function (r) {
+            var allCats = Parser.categoryLabels(r);
             sections.push({
-              cat: c, date: r.date, text: r.text || '（仅附件）',
+              cat: c,
+              extraCats: allCats.length > 1 ? allCats.slice(1).join('、') : '',
+              date: r.date, text: r.text || '（仅附件）',
               photos: mediaCountOf(r), todo: r.isTodo, done: r.done, loc: Parser.placeText(r),
               upd: (r.updates && r.updates.length) || 0, lastUpdAt: lastUpdateAt(r)
             });
@@ -3228,7 +3367,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           if (s.overflow) { L.push('　　……另有 ' + s.overflow + ' 项未逐一列出，可在原始记录中查看。'); return; }
           if (s.cat !== curCat) { curCat = s.cat; L.push(''); L.push('【' + s.cat + '】'); }
           var flag = s.todo ? (s.done ? '〔已办结〕' : '〔待办〕') : '';
-          L.push(DT.cnDate(s.date) + ' ' + (s.loc ? '〔' + s.loc + '〕' : '') + flag + s.text +
+          L.push(DT.cnDate(s.date) + (s.extraCats ? ' 〔兼：' + s.extraCats + '〕' : '') + ' ' + (s.loc ? '〔' + s.loc + '〕' : '') + flag + s.text +
             (s.photos ? '（附件 ' + s.photos + ' 份）' : '') + updSuffix(s));
         });
       }
@@ -3237,7 +3376,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         sec(word + '推进事项');
         progress.forEach(function (p, i) {
           var r = p.rec, loc = Parser.placeText(r), ph = (p.u.imageIds && p.u.imageIds.length) || 0;
-          L.push((i + 1) + '. ' + DT.cnDate(p.date) + ' 【' + (r.category || '未分类') + '】' +
+          L.push((i + 1) + '. ' + DT.cnDate(p.date) + ' 【' + Parser.categoryText(r) + '】' +
             (loc ? '〔' + loc + '〕' : '') + '推进「' + clip(r.text || '（仅附件）', 24) + '」→ ' + (p.u.text || '（仅附件）') +
             (ph ? '（附件 ' + ph + ' 份）' : '') + '（任务建立于 ' + DT.cnDate(r.date) + '）');
         });
@@ -3247,7 +3386,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         sec(word + '办结事项');
         finishes.forEach(function (r, i) {
           var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
-          L.push((i + 1) + '. ' + DT.cnDate(finishDate(r)) + ' 【' + (r.category || '未分类') + '】' +
+          L.push((i + 1) + '. ' + DT.cnDate(finishDate(r)) + ' 【' + Parser.categoryText(r) + '】' +
             (loc ? '〔' + loc + '〕' : '') + clip(r.text || '（仅附件）', 40) + (upd ? '（累计推进 ' + upd + ' 次）' : ''));
         });
       }
@@ -3299,6 +3438,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           if (s.overflow) { H.push('<p class="rp-muted" style="margin:4px 0 12px 2px">……另有 ' + s.overflow + ' 项未逐一列出</p>'); return; }
           if (s.cat !== cur) { cur = s.cat; H.push('<p style="margin:14px 0 6px"><b>【' + esc(s.cat) + '】</b></p>'); }
           H.push('<div class="rp-item"><span class="rp-muted">' + esc(DT.cnDate(s.date)) + '</span> ' +
+            (s.extraCats ? '<span class="rp-muted">〔兼：' + esc(s.extraCats) + '〕</span> ' : '') +
             (s.loc ? '<span class="rp-place">' + esc(s.loc) + '</span> ' : '') +
             (s.todo ? '<span class="rp-muted">' + (s.done ? '〔已办结〕' : '〔待办〕') + '</span> ' : '') +
             esc(s.text) + (s.photos ? ' <span class="rp-muted">（附件 ' + s.photos + ' 份）</span>' : '') +
@@ -3310,7 +3450,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         hsec(word + '推进事项');
         progress.forEach(function (p, i) {
           var r = p.rec, loc = Parser.placeText(r), ph = (p.u.imageIds && p.u.imageIds.length) || 0;
-          H.push('<div class="rp-item">' + (i + 1) + '. <span class="rp-muted">' + esc(DT.cnDate(p.date)) + '</span> <b>【' + esc(r.category || '未分类') + '】</b> ' +
+          H.push('<div class="rp-item">' + (i + 1) + '. <span class="rp-muted">' + esc(DT.cnDate(p.date)) + '</span> <b>【' + esc(Parser.categoryText(r)) + '】</b> ' +
             (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') + '推进「' + esc(clip(r.text || '（仅附件）', 24)) + '」→ ' +
             esc(p.u.text || '（仅附件）') + (ph ? ' <span class="rp-muted">（附件 ' + ph + ' 份）</span>' : '') +
             ' <span class="rp-muted">（任务建立于 ' + esc(DT.cnDate(r.date)) + '）</span><button class="rp-jump" data-jump="' + esc(r.id) + '">查看</button></div>');
@@ -3321,7 +3461,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         hsec(word + '办结事项');
         finishes.forEach(function (r, i) {
           var loc = Parser.placeText(r), upd = (r.updates && r.updates.length) || 0;
-          H.push('<div class="rp-item">' + (i + 1) + '. <span class="rp-muted">' + esc(DT.cnDate(finishDate(r))) + '</span> <b>【' + esc(r.category || '未分类') + '】</b> ' +
+          H.push('<div class="rp-item">' + (i + 1) + '. <span class="rp-muted">' + esc(DT.cnDate(finishDate(r))) + '</span> <b>【' + esc(Parser.categoryText(r)) + '】</b> ' +
             (loc ? '<span class="rp-place">' + esc(loc) + '</span> ' : '') + esc(clip(r.text || '（仅附件）', 40)) +
             (upd ? ' <span class="rp-muted">（累计推进 ' + upd + ' 次）</span>' : '') + '<button class="rp-jump" data-jump="' + esc(r.id) + '">查看</button></div>');
         });
@@ -3934,13 +4074,16 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var isTodo = raw.isTodo !== undefined ? !!raw.isTodo : true;
       var done = raw.done !== undefined ? !!raw.done : !isTodo;
       var places = Array.isArray(raw.places) ? raw.places.slice() : (raw.place ? [raw.place] : []);
+      var cats = Parser.categoryLabels(raw);
+      if (!cats.length) cats = [OTHER_OPTION];
       return {
         id: getNonEmptyStr(raw.id) || uuid(),
         date: raw.date || DT.todayISO(),
         createdAt: raw.createdAt || now,
         updatedAt: raw.updatedAt || now,
         text: raw.text || '',
-        category: raw.category || '其他',
+        category: cats[0],
+        categories: cats,
         places: places,
         placeCustom: raw.placeCustom || '',
         isTodo: isTodo,
@@ -4566,6 +4709,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           return apiFetch('https://www.googleapis.com/drive/v3/files/' + recordsFileId + '?alt=media').then(function (r) { return r.json(); });
         })
         .then(function (cloudData) {
+          if (typeof mergeCloudOptions === 'function') mergeCloudOptions(cloudData);
           var cloudRecs = (cloudData && Array.isArray(cloudData.records)) ? cloudData.records : [];
           var cloudMedia = (cloudData && cloudData.mediaMeta) ? cloudData.mediaMeta : {};
           return DB.allRecordsRaw().then(function (localRecs) {
@@ -4797,6 +4941,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
                       version: 2,
                       updatedAt: new Date().toISOString(),
                       categories: state.categories,
+                      categoriesUpdatedAt: state.categoriesUpdatedAt || 0,
+                      places: state.places,
+                      placesUpdatedAt: state.placesUpdatedAt || 0,
                       records: activeRecords,
                       mediaMeta: cloudMedia
                     };
@@ -5073,7 +5220,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
      ========================================================= */
   var DEFAULT_CATS = ['走访入户', '矛盾调解', '宣传动员', '台账材料', '会议培训', '应急处置', '楼道清理', '12345工单', '其他'];
   var CAT_KEY = 'cwl.categories';
+  var CAT_TS_KEY = 'cwl.categoriesUpdatedAt';
   var DEFAULT_PLACES = ['六里2栋', '六里3栋', '六里4栋', '街道', '其他'];
+  var PLACE_KEY = 'cwl.places';
+  var PLACE_TS_KEY = 'cwl.placesUpdatedAt';
   var MAX_SIDE = 1440;
   var QUALITY = 0.78;
   var VIDEO_MAX_SIDE = 1280;
@@ -5103,10 +5253,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   var state = {
     records: [],
     categories: [],
+    categoriesUpdatedAt: 0,
     places: DEFAULT_PLACES.slice(),
+    placesUpdatedAt: 0,
+    editingCat: null,
+    editingPlace: null,
     composeOpen: false,
     composeDate: DT.todayISO(),
-    composeCat: null,
+    composeCats: [],
     composePlaces: [],
     composeImages: [],
     composePending: [],
@@ -5141,6 +5295,27 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     if (c.indexOf('12345') !== -1 || c.indexOf('工单') !== -1 || c.indexOf('热线') !== -1) return 'hotline';
     if (c.indexOf('台账') !== -1 || c.indexOf('材料') !== -1 || c.indexOf('报表') !== -1) return 'ledger';
     return 'daily';
+  }
+
+  function recordTone(rec) {
+    var cats = Parser.categoryLabels(rec);
+    var tone = 'daily';
+    for (var i = 0; i < cats.length; i++) {
+      var t = catTone(cats[i]);
+      if (t === 'hotline') return 'hotline';
+      if (t === 'ledger') tone = 'ledger';
+    }
+    return tone;
+  }
+
+  function renderCategoryBadgesHtml(rec) {
+    var cats = Parser.categoryLabels(rec);
+    if (!cats.length) return '<span class="rec-cat">未分类</span>';
+    return cats.map(function (c) {
+      var tone = catTone(c);
+      var catCls = tone === 'hotline' ? ' tone-hotline' : (tone === 'ledger' ? ' tone-ledger' : '');
+      return '<span class="rec-cat' + catCls + '">' + esc(c) + '</span>';
+    }).join('');
   }
 
   function updDateISO(u) {
@@ -5238,14 +5413,112 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     try {
       var raw = localStorage.getItem(CAT_KEY);
       var arr = raw ? JSON.parse(raw) : null;
-      state.categories = (Array.isArray(arr) && arr.length) ? arr : DEFAULT_CATS.slice();
+      state.categories = Parser.normalizeOptionList(arr, DEFAULT_CATS);
+      state.categoriesUpdatedAt = Number(localStorage.getItem(CAT_TS_KEY)) || 0;
     } catch (e) {
-      state.categories = DEFAULT_CATS.slice();
+      state.categories = Parser.normalizeOptionList(DEFAULT_CATS, DEFAULT_CATS);
+      state.categoriesUpdatedAt = 0;
     }
   }
 
-  function saveCategories() {
-    try { localStorage.setItem(CAT_KEY, JSON.stringify(state.categories)); } catch (e) {}
+  function saveCategories(touchTs) {
+    state.categories = Parser.normalizeOptionList(state.categories, DEFAULT_CATS);
+    if (touchTs) state.categoriesUpdatedAt = Date.now();
+    try {
+      localStorage.setItem(CAT_KEY, JSON.stringify(state.categories));
+      if (state.categoriesUpdatedAt) localStorage.setItem(CAT_TS_KEY, String(state.categoriesUpdatedAt));
+    } catch (e) {}
+  }
+
+  function loadPlaces() {
+    try {
+      var raw = localStorage.getItem(PLACE_KEY);
+      var arr = raw ? JSON.parse(raw) : null;
+      state.places = Parser.normalizeOptionList(arr, DEFAULT_PLACES);
+      state.placesUpdatedAt = Number(localStorage.getItem(PLACE_TS_KEY)) || 0;
+    } catch (e) {
+      state.places = Parser.normalizeOptionList(DEFAULT_PLACES, DEFAULT_PLACES);
+      state.placesUpdatedAt = 0;
+    }
+  }
+
+  function savePlaces(touchTs) {
+    state.places = Parser.normalizeOptionList(state.places, DEFAULT_PLACES);
+    if (touchTs) state.placesUpdatedAt = Date.now();
+    try {
+      localStorage.setItem(PLACE_KEY, JSON.stringify(state.places));
+      if (state.placesUpdatedAt) localStorage.setItem(PLACE_TS_KEY, String(state.placesUpdatedAt));
+    } catch (e) {}
+  }
+
+  function mergeCloudOptions(cloudData) {
+    if (!cloudData || typeof cloudData !== 'object') return;
+    var catsChanged = false;
+    var placesChanged = false;
+
+    if (Array.isArray(cloudData.categories) && cloudData.categories.length) {
+      var cloudCatTs = Number(cloudData.categoriesUpdatedAt) || 0;
+      var hasLocalCats = false;
+      try { hasLocalCats = !!localStorage.getItem(CAT_KEY); } catch (e) {}
+      if (cloudCatTs > state.categoriesUpdatedAt) {
+        state.categories = Parser.normalizeOptionList(cloudData.categories, DEFAULT_CATS);
+        state.categoriesUpdatedAt = cloudCatTs;
+        saveCategories(false);
+        catsChanged = true;
+      } else if (cloudCatTs === 0 && state.categoriesUpdatedAt === 0) {
+        var nextCats = hasLocalCats
+          ? Parser.normalizeOptionList(state.categories.concat(cloudData.categories), DEFAULT_CATS)
+          : Parser.normalizeOptionList(cloudData.categories, DEFAULT_CATS);
+        if (JSON.stringify(nextCats) !== JSON.stringify(state.categories)) {
+          state.categories = nextCats;
+          saveCategories(false);
+          catsChanged = true;
+        }
+      }
+    }
+
+    if (Array.isArray(cloudData.places) && cloudData.places.length) {
+      var cloudPlaceTs = Number(cloudData.placesUpdatedAt) || 0;
+      var hasLocalPlaces = false;
+      try { hasLocalPlaces = !!localStorage.getItem(PLACE_KEY); } catch (e) {}
+      if (cloudPlaceTs > state.placesUpdatedAt) {
+        state.places = Parser.normalizeOptionList(cloudData.places, DEFAULT_PLACES);
+        state.placesUpdatedAt = cloudPlaceTs;
+        savePlaces(false);
+        placesChanged = true;
+      } else if (cloudPlaceTs === 0 && state.placesUpdatedAt === 0) {
+        var nextPlaces = hasLocalPlaces
+          ? Parser.normalizeOptionList(state.places.concat(cloudData.places), DEFAULT_PLACES)
+          : Parser.normalizeOptionList(cloudData.places, DEFAULT_PLACES);
+        if (JSON.stringify(nextPlaces) !== JSON.stringify(state.places)) {
+          state.places = nextPlaces;
+          savePlaces(false);
+          placesChanged = true;
+        }
+      }
+    }
+
+    if (catsChanged) {
+      if (state.editingCat && state.categories.indexOf(state.editingCat) === -1) state.editingCat = null;
+      if (el.catManage) renderCatManage();
+      if (el.composeCats) renderComposeCats();
+      if (el.filterCatPills) renderFilterCat();
+    }
+    if (placesChanged) {
+      if (state.editingPlace && state.places.indexOf(state.editingPlace) === -1) state.editingPlace = null;
+      if (el.placeManage) renderPlaceManage();
+      if (el.composeLocs) renderComposeLocs();
+      if (el.sidebarPlaces) renderSidebarPlaces();
+    }
+  }
+
+  function syncOptionsToCloud() {
+    var st = GDrive.status();
+    if (st.connected || st.wasConnected) {
+      GDrive.syncNow({ queueIfBusy: true }).then(function () {
+        reloadLocalViews();
+      });
+    }
   }
 
   function loadOriginalPhoto() {
@@ -6103,16 +6376,30 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   /* ---------------- 录入 ---------------- */
+  function composeOptionsWithSelected(baseList, selectedList) {
+    var list = Parser.normalizeOptionList(baseList, baseList);
+    var extra = [];
+    (selectedList || []).forEach(function (v) {
+      if (v && v !== OTHER_OPTION && list.indexOf(v) === -1 && extra.indexOf(v) === -1) {
+        extra.push(v);
+      }
+    });
+    if (!extra.length) return list;
+    return list.slice(0, list.length - 1).concat(extra, [OTHER_OPTION]);
+  }
+
   function renderComposeCats() {
-    el.composeCats.innerHTML = state.categories.map(function (c) {
+    var list = composeOptionsWithSelected(state.categories, state.composeCats);
+    el.composeCats.innerHTML = list.map(function (c) {
       var tone = catTone(c);
       var toneCls = tone === 'hotline' ? ' is-hotline' : (tone === 'ledger' ? ' is-ledger' : '');
-      return '<button type="button" class="cat-chip' + toneCls + (state.composeCat === c ? ' is-on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+      return '<button type="button" class="cat-chip' + toneCls + (state.composeCats.indexOf(c) !== -1 ? ' is-on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
     }).join('');
   }
 
   function renderComposeLocs() {
-    el.composeLocs.innerHTML = state.places.map(function (p) {
+    var list = composeOptionsWithSelected(state.places, state.composePlaces);
+    el.composeLocs.innerHTML = list.map(function (p) {
       return '<button type="button" class="cat-chip' + (state.composePlaces.indexOf(p) !== -1 ? ' is-on' : '') +
         '" data-place="' + esc(p) + '">' + esc(p) + '</button>';
     }).join('');
@@ -6128,9 +6415,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var i = state.composePlaces.indexOf(p);
     if (i === -1) state.composePlaces.push(p);
     else state.composePlaces.splice(i, 1);
-    Array.prototype.forEach.call(el.composeLocs.children, function (b) {
-      b.classList.toggle('is-on', state.composePlaces.indexOf(b.getAttribute('data-place')) !== -1);
-    });
+    renderComposeLocs();
     updatePlaceUI();
     if (state.composePlaces.indexOf(OTHER_PLACE) !== -1) el.placeOtherInput.focus();
     el.placeBlock.classList.remove('is-warn');
@@ -6138,7 +6423,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
   function autoGuessPlaces() {
     if (state.composePlaces.length) return;
-    var hit = Parser.guessPlaces(el.composeText.value).filter(function (p) { return state.places.indexOf(p) !== -1; });
+    var hit = Parser.guessPlaces(el.composeText.value, state.places).filter(function (p) { return state.places.indexOf(p) !== -1; });
     if (!hit.length) return;
     state.composePlaces = hit;
     renderComposeLocs();
@@ -6244,7 +6529,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     state.composePending = [];
     state.composeImages.forEach(function (im) { URL.revokeObjectURL(im.url); });
     state.composeImages = [];
-    state.composeCat = null;
+    state.composeCats = [];
     state.composePlaces = [];
     state.todoOn = false;
     state.dueCleared = false;
@@ -6599,9 +6884,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       return;
     }
 
-    if (!state.composeCat && state.categories.length) {
-      state.composeCat = Parser.guessCategory(text, state.categories) || state.categories[state.categories.length - 1];
+    var chosenCats = state.composeCats.slice();
+    if (!chosenCats.length && state.categories.length) {
+      chosenCats = [Parser.guessCategory(text, state.categories) || OTHER_OPTION];
     }
+    chosenCats = chosenCats.filter(function (c, idx, arr) {
+      return !!c && arr.indexOf(c) === idx;
+    });
+    if (!chosenCats.length) chosenCats = [OTHER_OPTION];
 
     var due = state.todoOn ? (el.dueInput.value || null) : null;
     el.btnSave.disabled = true;
@@ -6610,7 +6900,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var rec = recById(state.editingId);
       if (!rec) { resetCompose(); el.btnSave.disabled = false; return; }
       rec.text = text;
-      rec.category = state.composeCat;
+      rec.category = chosenCats[0];
+      rec.categories = chosenCats;
       rec.places = state.composePlaces.slice();
       rec.placeCustom = custom || '';
       var wasTodo = !!rec.isTodo;
@@ -6646,7 +6937,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       createdAt: now,
       updatedAt: now,
       text: text,
-      category: state.composeCat,
+      category: chosenCats[0],
+      categories: chosenCats,
       places: state.composePlaces.slice(),
       placeCustom: custom || '',
       isTodo: state.todoOn,
@@ -6693,11 +6985,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       } else if (state.quickFilter === 'todayProgress') {
         if (!hasUpdateOnDate(r, today)) return false;
       }
-      if (state.filterCat && r.category !== state.filterCat) return false;
+      if (state.filterCat && Parser.categoryLabels(r).indexOf(state.filterCat) === -1) return false;
       if (state.filterPlace && Parser.placeLabels(r).indexOf(state.filterPlace) === -1) return false;
       if (!q) return true;
       if ((r.text || '').toLowerCase().indexOf(q) !== -1) return true;
-      if ((r.category || '').toLowerCase().indexOf(q) !== -1) return true;
+      if (Parser.categoryText(r, ' ').toLowerCase().indexOf(q) !== -1) return true;
       if (Parser.placeText(r, ' ').toLowerCase().indexOf(q) !== -1) return true;
       var ups = r.updates || [];
       for (var i = 0; i < ups.length; i++) {
@@ -6757,6 +7049,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   function renderSidebarPlaces() {
     if (!el.sidebarPlaces) return;
     var list = state.places.filter(function (p) { return p !== OTHER_PLACE; });
+    if (state.filterPlace && list.indexOf(state.filterPlace) === -1) {
+      state.filterPlace = '';
+    }
+    if (!list.length) {
+      el.sidebarPlaces.innerHTML = '<span class="hint" style="margin:0;font-size:12px">暂无快捷地点，可在设置中添加</span>';
+      return;
+    }
     el.sidebarPlaces.innerHTML = list.map(function (p) {
       var on = state.filterPlace === p ? ' is-active' : '';
       return '<button type="button" class="side-place-btn' + on + '" data-side-place="' + esc(p) + '">' + esc(p) + '</button>';
@@ -6824,8 +7123,6 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var head = '<div class="day-head"><b>' + esc(rel || DT.cnDate(d)) + '</b><span>' + esc(DT.weekday(d)) + '</span><span class="count">' + items.length + ' 条</span></div>';
 
       var cards = items.map(function (r) {
-        var tone = catTone(r.category);
-        var catCls = tone === 'hotline' ? ' tone-hotline' : (tone === 'ledger' ? ' tone-ledger' : '');
         var isOverdue = !!(r.isTodo && !r.done && r.due && r.due < today);
         var isDueToday = !!(r.isTodo && !r.done && r.due && r.due === today);
         var cardCls = 'rec' + (isOverdue ? ' is-overdue' : (isDueToday ? ' is-due-today' : ''));
@@ -6858,7 +7155,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return '<div class="' + cardCls + '" data-id="' + r.id + '">' +
           '<div class="rec-top">' +
           '<div class="rec-top-tags">' +
-          '<span class="rec-cat' + catCls + '">' + esc(r.category || '未分类') + '</span>' +
+          renderCategoryBadgesHtml(r) +
           flags +
           '</div>' +
           '<div class="rec-top-right">' +
@@ -6954,7 +7251,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var filteredTodos = allTodos.filter(function (r) {
       if (state.todoFilter === 'all') return true;
       if (state.todoFilter === 'overdue') return !!(r.due && r.due < today);
-      return catTone(r.category) === state.todoFilter;
+      if (state.todoFilter === 'daily') return recordTone(r) === 'daily';
+      return Parser.categoryLabels(r).some(function (c) { return catTone(c) === state.todoFilter; });
     });
 
     var overdue = [], dueToday = [], future = [], noDue = [];
@@ -6979,8 +7277,6 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }
 
     function item(r) {
-      var tone = catTone(r.category);
-      var catCls = tone === 'hotline' ? ' tone-hotline' : (tone === 'ledger' ? ' tone-ledger' : '');
       var isOverdue = !!(r.due && r.due < today);
       var isDueToday = !!(r.due && r.due === today);
       var cls = 'todo-item' + (isOverdue ? ' is-overdue' : (isDueToday ? ' is-due-today' : ''));
@@ -7007,7 +7303,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       return '<div class="' + cls + '" data-id="' + r.id + '">' +
         '<button type="button" class="tick" data-act="tick" aria-label="完成"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"></path></svg></button>' +
         '<div class="todo-main">' +
-        '<div class="todo-badges"><span class="rec-cat' + catCls + '">' + esc(r.category || '未分类') + '</span>' + dueTag + '</div>' +
+        '<div class="todo-badges">' + renderCategoryBadgesHtml(r) + dueTag + '</div>' +
         renderTodoTextBlock(r) +
         '<div class="todo-meta">' + meta.join('<span>·</span>') + '</div>' +
         '</div></div>';
@@ -7079,7 +7375,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     state.composeImages = [];
     el.composeText.value = rec.text || '';
     state.composeDate = rec.date;
-    state.composeCat = rec.category || null;
+    state.composeCats = Parser.categoryLabels(rec);
     state.composePlaces = Array.isArray(rec.places) ? rec.places.slice() : [];
     state.todoOn = !!rec.isTodo;
     state.dueCleared = !rec.due;
@@ -7142,9 +7438,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
   function renderTaskHead(rec) {
     var today = DT.todayISO();
-    var tone = catTone(rec.category);
-    var catCls = tone === 'hotline' ? ' tone-hotline' : (tone === 'ledger' ? ' tone-ledger' : '');
-    var meta = ['<span class="rec-cat' + catCls + '">' + esc(rec.category || '未分类') + '</span>'];
+    var meta = [renderCategoryBadgesHtml(rec)];
 
     if (rec.isTodo) {
       if (rec.done) {
@@ -7306,9 +7600,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     var mask = el.optMask.checked;
     var text = mask ? Parser.maskPrivate(rec.text) : (rec.text || '');
     var labels = el.optPlaces.checked ? Parser.placeLabels(rec) : [];
-    var tone = catTone(rec.category);
-    var catCls = tone === 'hotline' ? ' tone-hotline' : (tone === 'ledger' ? ' tone-ledger' : '');
-    var meta = ['<span class="rec-cat' + catCls + '">' + esc(rec.category || '未分类') + '</span>', '<span class="rec-place">' + esc(rec.date) + '</span>'];
+    var meta = [renderCategoryBadgesHtml(rec), '<span class="rec-place">' + esc(rec.date) + '</span>'];
     labels.forEach(function (p) { meta.push('<span class="rec-place">📍 ' + esc(p) + '</span>'); });
     el.sharePreview.innerHTML =
       '<div class="sp-text">' + esc(text.slice(0, 160)) + '</div>' +
@@ -7342,6 +7634,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return { date: it.date, first: it.first, text: it.text, images: urls.filter(Boolean) };
       });
     })).then(function (resolvedItems) {
+      var cats = Parser.categoryLabels(rec);
+      if (!cats.length) cats = ['未分类'];
+      var catsHtml = cats.map(function (c) {
+        var tone = catTone(c);
+        var bg = tone === 'hotline' ? '#FEECEB' : (tone === 'ledger' ? '#FFF4E0' : '#E6F4F1');
+        var fg = tone === 'hotline' ? '#B91C1C' : (tone === 'ledger' ? '#B45309' : '#0B534D');
+        return '<span style="font-size:12px;padding:3px 9px;border-radius:999px;background:' + bg + ';color:' + fg + '">' + esc(c) + '</span>';
+      }).join('');
       var places = incPlaces ? Parser.placeLabels(rec) : [];
       var placesHtml = places.map(function (x) { return '<span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#EEF3F2;color:#4B5E5B">' + esc(x) + '</span>'; }).join('');
       var itemsHtml = resolvedItems.map(function (it, i) {
@@ -7349,7 +7649,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return '<div style="padding:10px 0;border-bottom:1px dashed #DCE5E3"><div style="font-size:11.5px;color:#7E908D;margin-bottom:4px">' + (it.first ? '建立' : '第 ' + i + ' 次补充') + ' · ' + esc(it.date) + '</div><div style="white-space:pre-wrap">' + esc(it.text || '') + '</div>' + (imgs ? '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">' + imgs + '</div>' : '') + '</div>';
       }).join('');
 
-      var html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>工作记录分享</title></head><body style="margin:0;padding:18px 16px;background:#F1F5F4;color:#13201E;font-family:sans-serif;line-height:1.7"><div style="max-width:680px;margin:0 auto;background:#fff;border-radius:16px;padding:18px;border:1px solid #DCE5E3"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"><span style="font-size:12px;padding:3px 9px;border-radius:999px;background:#E6F4F1;color:#0B534D">' + esc(rec.category || '未分类') + '</span>' + placesHtml + '</div>' + itemsHtml + '</div></body></html>';
+      var html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>工作记录分享</title></head><body style="margin:0;padding:18px 16px;background:#F1F5F4;color:#13201E;font-family:sans-serif;line-height:1.7"><div style="max-width:680px;margin:0 auto;background:#fff;border-radius:16px;padding:18px;border:1px solid #DCE5E3"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' + catsHtml + placesHtml + '</div>' + itemsHtml + '</div></body></html>';
       download(html, '工作记录分享-' + (rec.date || DT.todayISO()) + '.html', 'text/html');
       toast('已保存为独立分享网页');
     });
@@ -7374,6 +7674,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         version: 2,
         exportedAt: new Date().toISOString(),
         categories: state.categories,
+        places: state.places,
         records: state.records,
         images: images
       };
@@ -7417,8 +7718,18 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return Promise.all(newRecs.map(function (r) { return DB.putRecord(r); }));
       }).then(function () {
         if (Array.isArray(data.categories) && data.categories.length) {
-          data.categories.forEach(function (c) { if (state.categories.indexOf(c) === -1) state.categories.push(c); });
-          saveCategories();
+          state.categories = Parser.normalizeOptionList(state.categories.concat(data.categories), DEFAULT_CATS);
+          saveCategories(true);
+          renderCatManage();
+          renderComposeCats();
+          renderFilterCat();
+        }
+        if (Array.isArray(data.places) && data.places.length) {
+          state.places = Parser.normalizeOptionList(state.places.concat(data.places), DEFAULT_PLACES);
+          savePlaces(true);
+          renderPlaceManage();
+          renderComposeLocs();
+          renderSidebarPlaces();
         }
         toast('已导入 ' + newRecs.length + ' 条记录、' + addedImg + ' 个附件');
         return refreshAll();
@@ -7542,10 +7853,41 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     el.filterCatPills.innerHTML = pills.join('');
   }
 
-  function renderCatManage() {
-    el.catManage.innerHTML = state.categories.map(function (c) {
-      return '<span class="cat-tag">' + esc(c) + '<button data-rmcat="' + esc(c) + '" aria-label="删除">×</button></span>';
+  function renderEditableOptionList(container, items, editingVal, maxLen) {
+    if (!container) return;
+    var editIcon = '<svg class="cat-tag-edit-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg>';
+    container.innerHTML = items.map(function (v) {
+      if (v === OTHER_OPTION) {
+        return '<span class="cat-tag is-locked"><span>' + esc(v) + '</span><span class="cat-tag-lock">固定末位</span></span>';
+      }
+      if (editingVal === v) {
+        return '<span class="cat-tag is-editing" data-opt-editing="' + esc(v) + '">' +
+          '<input type="text" class="cat-tag-input" data-opt-input="1" value="' + esc(v) + '" maxlength="' + maxLen + '" aria-label="修改名称">' +
+          '<button type="button" class="cat-tag-ok" data-opt-save="1">保存</button>' +
+          '<button type="button" class="cat-tag-cancel" data-opt-cancel="1">取消</button>' +
+          '</span>';
+      }
+      return '<span class="cat-tag">' +
+        '<button type="button" class="cat-tag-label" data-opt-edit="' + esc(v) + '" aria-label="编辑 ' + esc(v) + '"><span>' + esc(v) + '</span>' + editIcon + '</button>' +
+        '<button type="button" class="cat-tag-del" data-opt-del="' + esc(v) + '" aria-label="删除 ' + esc(v) + '">×</button>' +
+        '</span>';
     }).join('');
+    if (editingVal) {
+      var inp = container.querySelector('[data-opt-input]');
+      if (inp) {
+        setTimeout(function () {
+          try { inp.focus(); inp.select(); } catch (e) {}
+        }, 20);
+      }
+    }
+  }
+
+  function renderCatManage() {
+    renderEditableOptionList(el.catManage, state.categories, state.editingCat, 10);
+  }
+
+  function renderPlaceManage() {
+    renderEditableOptionList(el.placeManage, state.places, state.editingPlace, 16);
   }
 
   function renderQuality() {
@@ -7769,8 +8111,15 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var btn = e.target.closest('[data-cat]');
       if (!btn) return;
       var c = btn.getAttribute('data-cat');
-      state.composeCat = state.composeCat === c ? null : c;
-      if (state.composeCat && !state.editingId && catTone(state.composeCat) === 'hotline') {
+      var idx = state.composeCats.indexOf(c);
+      var added = false;
+      if (idx === -1) {
+        state.composeCats.push(c);
+        added = true;
+      } else {
+        state.composeCats.splice(idx, 1);
+      }
+      if (added && !state.editingId && catTone(c) === 'hotline') {
         if (!state.todoOn) {
           state.todoOn = true;
         }
@@ -8114,10 +8463,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     });
 
     function openSettingsSheet() {
+      state.editingCat = null;
+      state.editingPlace = null;
       el.settingsMask.hidden = false;
       el.settingsSheet.hidden = false;
       el.googleClientIdInput.value = GDrive.getClientId();
       renderCatManage();
+      renderPlaceManage();
       renderQuality();
       updateStorageInfo();
       renderCloudUI();
@@ -8125,6 +8477,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }
 
     function closeSettingsSheet(fromPop) {
+      state.editingCat = null;
+      state.editingPlace = null;
       el.settingsMask.hidden = true;
       el.settingsSheet.hidden = true;
       popOverlayUI('settings', fromPop === true);
@@ -8195,28 +8549,181 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       }
     });
 
-    el.catManage.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-rmcat]');
-      if (!b) return;
-      var c = b.getAttribute('data-rmcat');
-      if (state.categories.length <= 1) { toast('至少保留一个类别'); return; }
-      state.categories = state.categories.filter(function (x) { return x !== c; });
-      saveCategories();
-      renderCatManage(); renderComposeCats(); renderFilterCat(); renderReport();
+    function bindOptionManager(cfg) {
+      if (!cfg.container || !cfg.input || !cfg.addBtn) return;
+
+      function commitInlineEdit(tagEl) {
+        if (!tagEl) return;
+        var oldVal = tagEl.getAttribute('data-opt-editing');
+        var inp = tagEl.querySelector('[data-opt-input]');
+        if (!inp || !oldVal) return;
+        var newVal = inp.value.trim();
+        if (!newVal) {
+          toast(cfg.label + '名称不能为空');
+          inp.focus();
+          return;
+        }
+        if (newVal === OTHER_OPTION) {
+          toast('「其他」已固定在最后，不能使用该名称');
+          inp.focus();
+          return;
+        }
+        if (newVal === oldVal) {
+          cfg.setEditing(null);
+          cfg.renderSelf();
+          return;
+        }
+        if (cfg.getList().indexOf(newVal) !== -1) {
+          toast('已存在同名' + cfg.label);
+          inp.focus();
+          return;
+        }
+        var next = cfg.getList().map(function (x) { return x === oldVal ? newVal : x; });
+        cfg.setList(next);
+        cfg.setEditing(null);
+        cfg.onRename(oldVal, newVal);
+        cfg.onCommit();
+        toast('已重命名为「' + newVal + '」');
+      }
+
+      cfg.container.addEventListener('click', function (e) {
+        var editBtn = e.target.closest('[data-opt-edit]');
+        if (editBtn) {
+          var v = editBtn.getAttribute('data-opt-edit');
+          if (!v || v === OTHER_OPTION) return;
+          state.editingCat = null;
+          state.editingPlace = null;
+          cfg.setEditing(v);
+          renderCatManage();
+          renderPlaceManage();
+          return;
+        }
+        var saveBtn = e.target.closest('[data-opt-save]');
+        if (saveBtn) {
+          commitInlineEdit(saveBtn.closest('[data-opt-editing]'));
+          return;
+        }
+        var cancelBtn = e.target.closest('[data-opt-cancel]');
+        if (cancelBtn) {
+          cfg.setEditing(null);
+          cfg.renderSelf();
+          return;
+        }
+        var delBtn = e.target.closest('[data-opt-del]');
+        if (delBtn) {
+          var rm = delBtn.getAttribute('data-opt-del');
+          if (!rm || rm === OTHER_OPTION) {
+            toast('「其他」固定在最后，不可删除');
+            return;
+          }
+          cfg.setList(cfg.getList().filter(function (x) { return x !== rm; }));
+          if (cfg.getEditing() === rm) cfg.setEditing(null);
+          cfg.onDelete(rm);
+          cfg.onCommit();
+          toast('已删除' + cfg.label + '「' + rm + '」');
+        }
+      });
+
+      cfg.container.addEventListener('keydown', function (e) {
+        var inp = e.target && e.target.closest ? e.target.closest('[data-opt-input]') : null;
+        if (!inp || e.isComposing) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitInlineEdit(inp.closest('[data-opt-editing]'));
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          cfg.setEditing(null);
+          cfg.renderSelf();
+        }
+      });
+
+      cfg.addBtn.addEventListener('click', function () {
+        var v = cfg.input.value.trim();
+        if (!v) {
+          toast('请输入' + cfg.label + '名称');
+          cfg.input.focus();
+          return;
+        }
+        if (v === OTHER_OPTION) {
+          cfg.input.value = '';
+          toast('「其他」已固定在最后，无需重复添加');
+          return;
+        }
+        if (cfg.getList().indexOf(v) !== -1) {
+          toast('该' + cfg.label + '已存在');
+          cfg.input.focus();
+          return;
+        }
+        cfg.setList(cfg.getList().concat([v]));
+        cfg.input.value = '';
+        cfg.onCommit();
+        toast('已添加' + cfg.label + '「' + v + '」');
+      });
+
+      cfg.input.addEventListener('keydown', function (e) {
+        if (!e.isComposing && e.key === 'Enter') {
+          e.preventDefault();
+          cfg.addBtn.click();
+        }
+      });
+    }
+
+    bindOptionManager({
+      label: '类别',
+      container: el.catManage,
+      input: el.newCatInput,
+      addBtn: el.btnAddCat,
+      getList: function () { return state.categories; },
+      setList: function (next) { state.categories = next; },
+      getEditing: function () { return state.editingCat; },
+      setEditing: function (v) { state.editingCat = v; },
+      renderSelf: renderCatManage,
+      onRename: function (oldVal, newVal) {
+        if (state.filterCat === oldVal) state.filterCat = '';
+        state.composeCats = state.composeCats.map(function (x) { return x === oldVal ? newVal : x; });
+      },
+      onDelete: function (rm) {
+        if (state.filterCat === rm) state.filterCat = '';
+        state.composeCats = state.composeCats.filter(function (x) { return x !== rm; });
+      },
+      onCommit: function () {
+        saveCategories(true);
+        renderCatManage();
+        renderComposeCats();
+        renderFilterCat();
+        renderRecords();
+        renderReport();
+        syncOptionsToCloud();
+      }
     });
 
-    el.btnAddCat.addEventListener('click', function () {
-      var v = el.newCatInput.value.trim();
-      if (!v || state.categories.indexOf(v) !== -1) return;
-      state.categories.push(v);
-      saveCategories();
-      el.newCatInput.value = '';
-      renderCatManage(); renderComposeCats(); renderFilterCat();
-    });
-    el.newCatInput.addEventListener('keydown', function (e) {
-      if (!e.isComposing && e.key === 'Enter') {
-        e.preventDefault();
-        el.btnAddCat.click();
+    bindOptionManager({
+      label: '地点',
+      container: el.placeManage,
+      input: el.newPlaceInput,
+      addBtn: el.btnAddPlace,
+      getList: function () { return state.places; },
+      setList: function (next) { state.places = next; },
+      getEditing: function () { return state.editingPlace; },
+      setEditing: function (v) { state.editingPlace = v; },
+      renderSelf: renderPlaceManage,
+      onRename: function (oldVal, newVal) {
+        if (state.filterPlace === oldVal) state.filterPlace = '';
+        state.composePlaces = state.composePlaces.map(function (x) { return x === oldVal ? newVal : x; });
+      },
+      onDelete: function (rm) {
+        if (state.filterPlace === rm) state.filterPlace = '';
+        state.composePlaces = state.composePlaces.filter(function (x) { return x !== rm; });
+      },
+      onCommit: function () {
+        savePlaces(true);
+        renderPlaceManage();
+        renderComposeLocs();
+        updatePlaceUI();
+        renderSidebarPlaces();
+        renderRecords();
+        syncOptionsToCloud();
       }
     });
 
@@ -8459,6 +8966,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       btnSettings: $('#btnSettings'), btnCloseSettings: $('#btnCloseSettings'),
       settingsMask: $('#settingsMask'), settingsSheet: $('#settingsSheet'),
       catManage: $('#catManage'), newCatInput: $('#newCatInput'), btnAddCat: $('#btnAddCat'),
+      placeManage: $('#placeManage'), newPlaceInput: $('#newPlaceInput'), btnAddPlace: $('#btnAddPlace'),
       btnExport: $('#btnExport'), importInput: $('#importInput'), btnClearAll: $('#btnClearAll'),
       storageInfo: $('#storageInfo'), lightbox: $('#lightbox'), lightboxMedia: $('#lightboxMedia'),
       lightboxCount: $('#lightboxCount'), btnLightboxClose: $('#btnLightboxClose'),
@@ -8471,6 +8979,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     }
 
     loadCategories();
+    loadPlaces();
     loadOriginalPhoto();
     bind();
     setComposeOpen(false);
