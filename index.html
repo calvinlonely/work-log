@@ -698,8 +698,17 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   font-size: 12.5px;
   font-weight: 600;
   text-decoration: underline;
-  padding: 4px 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
   margin-left: auto;
+  transition: opacity .15s, background .15s;
+}
+.link-btn:active:not(:disabled) { background: rgba(180, 83, 9, .1); }
+.link-btn:disabled {
+  opacity: .6;
+  text-decoration: none;
+  cursor: default;
 }
 
 /* ---------- Search & Filter Pills Toolbar ---------- */
@@ -5103,6 +5112,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     composePending: [],
     composeMediaSeq: 0,
     todoOn: false,
+    dueCleared: false,
     editingId: null,
     period: 'day',
     reportAnchor: DT.todayISO(),
@@ -6208,9 +6218,18 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     syncMediaBusyUI();
   }
 
+  function updateDueUI() {
+    var hasDue = !!(el.dueInput && el.dueInput.value);
+    if (el.btnClearDue) {
+      el.btnClearDue.textContent = hasDue ? '不设' : '已不设';
+      el.btnClearDue.disabled = !hasDue;
+    }
+  }
+
   function updateTodoUI() {
     el.btnTodoToggle.classList.toggle('is-on', state.todoOn);
     el.dueRow.hidden = !state.todoOn;
+    updateDueUI();
   }
 
   function autoGrow() {
@@ -6228,6 +6247,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     state.composeCat = null;
     state.composePlaces = [];
     state.todoOn = false;
+    state.dueCleared = false;
     state.composeDate = DT.todayISO();
     el.composeText.value = '';
     el.dueInput.value = '';
@@ -6583,7 +6603,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       state.composeCat = Parser.guessCategory(text, state.categories) || state.categories[state.categories.length - 1];
     }
 
-    var due = state.todoOn ? (el.dueInput.value || Parser.detectDue(text, state.composeDate) || null) : null;
+    var due = state.todoOn ? (el.dueInput.value || null) : null;
     el.btnSave.disabled = true;
 
     if (state.editingId) {
@@ -7062,6 +7082,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     state.composeCat = rec.category || null;
     state.composePlaces = Array.isArray(rec.places) ? rec.places.slice() : [];
     state.todoOn = !!rec.isTodo;
+    state.dueCleared = !rec.due;
     el.dueInput.value = rec.due || '';
     el.placeOtherInput.value = rec.placeCustom || '';
     el.placeBlock.classList.remove('is-warn');
@@ -7753,7 +7774,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         if (!state.todoOn) {
           state.todoOn = true;
         }
-        if (!el.dueInput.value) {
+        if (!el.dueInput.value && !state.dueCleared) {
           el.dueInput.value = DT.addDays(state.composeDate, 5);
           toast('12345工单已自动设为待办（默认5天后截止）');
         }
@@ -7789,14 +7810,27 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     el.btnTodoToggle.addEventListener('click', function () {
       state.todoOn = !state.todoOn;
-      if (state.todoOn && !el.dueInput.value) {
+      if (state.todoOn && !el.dueInput.value && !state.editingId && !state.dueCleared) {
         var guess = Parser.detectDue(el.composeText.value, state.composeDate);
         if (guess) el.dueInput.value = guess;
       }
       updateTodoUI();
     });
 
-    el.btnClearDue.addEventListener('click', function () { el.dueInput.value = ''; });
+    function syncDueInputState() {
+      state.dueCleared = !el.dueInput.value;
+      updateDueUI();
+    }
+    el.dueInput.addEventListener('input', syncDueInputState);
+    el.dueInput.addEventListener('change', syncDueInputState);
+
+    el.btnClearDue.addEventListener('click', function () {
+      var hadDue = !!el.dueInput.value;
+      el.dueInput.value = '';
+      state.dueCleared = true;
+      updateDueUI();
+      if (hadDue) toast('已设为不设截止日期');
+    });
     el.composeDatePrev.addEventListener('click', function () { state.composeDate = DT.addDays(state.composeDate, -1); updateComposeDate(); });
     el.composeDateNext.addEventListener('click', function () { state.composeDate = DT.addDays(state.composeDate, 1); updateComposeDate(); });
     bindDatePicker(el.composeDatePicker, function (iso) { state.composeDate = iso; updateComposeDate(); });
