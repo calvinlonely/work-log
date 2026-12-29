@@ -10676,13 +10676,68 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       return { unit: unit, room: room };
     }
 
+    function cnNumToInt(s) {
+      var str = String(s || '').trim();
+      if (/^-?\d+$/.test(str)) return parseInt(str, 10);
+      var map = { '零': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+      if (str === '十') return 10;
+      var m = /^([一二三四五六七八九])?十([一二三四五六七八九])?$/.exec(str);
+      if (m) {
+        var tens = m[1] ? map[m[1]] : 1;
+        var ones = m[2] ? map[m[2]] : 0;
+        return tens * 10 + ones;
+      }
+      return (map[str] != null) ? map[str] : null;
+    }
+
+    function normalizeFloorLabel(raw) {
+      var s = String(raw || '').replace(/\s+/g, '').toUpperCase();
+      if (!s) return '';
+      if (/^地下室?$/.test(s)) return '地下室';
+      var mb = /^(?:B|地下|负)([1-9]|[一二三])$/.exec(s.replace(/层$/, ''));
+      if (mb) {
+        var bn = cnNumToInt(mb[1]);
+        return bn ? ('-' + bn + '层') : '地下室';
+      }
+      var mn = /^(-?\d+|[一二三四五六七八九十两]+)层?$/.exec(s);
+      if (mn) {
+        var n = cnNumToInt(mn[1]);
+        if (n != null && n !== 0 && n >= -5 && n <= 60) return n + '层';
+      }
+      return '';
+    }
+
+    function inferFloor(explicitFloor, room, isBungalow) {
+      if (isBungalow) return '';
+      var exp = normalizeFloorLabel(explicitFloor);
+      if (exp) return exp;
+      var rm = String(room || '').replace(/\s+/g, '');
+      if (!rm) return '';
+      if (/地下/.test(rm)) return '地下室';
+      /* 匹配门牌中的数字：002/011 -> -1层，101~999 -> 1~9层，1001~4999 -> 10~49层；1~2位老式顺号不强猜 */
+      var dm = /^[甲乙丙丁东西南北]?(\d{3,4})(?:号|室|房)?$/.exec(rm);
+      if (!dm) return '';
+      var digits = dm[1];
+      if (digits.length === 3) {
+        if (digits.charAt(0) === '0') return '-1层';
+        return parseInt(digits.charAt(0), 10) + '层';
+      }
+      if (digits.length === 4) {
+        var fl = parseInt(digits.slice(0, 2), 10);
+        if (fl >= 1 && fl <= 50) return fl + '层';
+      }
+      return '';
+    }
+
     function parseCombinedAddress(rawAddr, sectionBuilding, sheetName) {
       var full = String(rawAddr || '').trim();
       var s = full.replace(/\s+/g, '');
       var comm = '';
       var bld = '';
       var unit = '';
+      var floor = '';
       var room = '';
+      var isBungalow = /平房|胡同/.test(s);
 
       if (s) {
         /* 去掉行政区划前缀，尽量统一到小区简称（如 二条/四里/五里/六里/一里/四条） */
@@ -10720,15 +10775,29 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           }
         }
 
-        rest = rest.replace(/^[-－—、\s]+/, '');
-        /* 去掉中间楼层描述（如 “5层1单元601” -> “1单元601”）以便单元/门牌级联干净 */
-        var floorTrim = /^(?:\d+层|[一二三四五六七八九十]+层)(.+)$/.exec(rest);
-        if (floorTrim) rest = floorTrim[1];
+        /* 保留负楼层负号（如 “-1层008号”），仅去掉无意义的前导分隔符 */
+        rest = rest.replace(/^[—、\s]+/, '');
+        if (/^[-－](?!\d+层)/.test(rest)) rest = rest.replace(/^[-－]+/, '');
+
+        /* 优先提取显式楼层（如 “5层1单元601”“-1层008号”“地下一层101”） */
+        var floorLead = /^((?:地下|负)?(?:[一二三四五六七八九十两]+|-?\d+)层|B\d+层?|地下室)(.*)$/i.exec(rest);
+        if (floorLead) {
+          floor = normalizeFloorLabel(floorLead[1]);
+          rest = (floorLead[2] || '').replace(/^[-－—、\s]+/, '');
+        }
 
         var mu = /^([甲乙丙丁东西南北\d]+(?:单元|号门|门|梯))\s*[-－—]?\s*(.*)$/.exec(rest);
         if (mu) {
           unit = mu[1];
-          room = (mu[2] || '').replace(/^[-－—\s]+/, '');
+          rest = (mu[2] || '').replace(/^[—、\s]+/, '');
+          if (/^[-－](?!\d+层)/.test(rest)) rest = rest.replace(/^[-－]+/, '');
+          /* 兼容 “1单元5层501” 这种单元在楼层前的情况 */
+          var floorAfterUnit = /^((?:地下|负)?(?:[一二三四五六七八九十两]+|-?\d+)层|B\d+层?|地下室)(.*)$/i.exec(rest);
+          if (floorAfterUnit) {
+            if (!floor) floor = normalizeFloorLabel(floorAfterUnit[1]);
+            rest = (floorAfterUnit[2] || '').replace(/^[-－—、\s]+/, '');
+          }
+          room = rest;
         } else {
           var mu2 = /^([1-9])[-－](\d{2,4}号?)$/.exec(rest);
           if (mu2) {
@@ -10752,7 +10821,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         }
       }
 
-      return { community: comm, building: bld, unit: unit, room: room, fullAddr: full };
+      if (/平房|胡同/.test(bld) || /平房/.test(comm)) isBungalow = true;
+      floor = inferFloor(floor, room, isBungalow);
+      return { community: comm, building: bld, unit: unit, floor: floor, room: room, fullAddr: full, isBungalow: isBungalow };
     }
 
     function calibrateShiftedBasicCols(rows, hIdx, cols) {
@@ -10799,6 +10870,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
                 building: -1,
                 buildingType: -1,
                 unit: -1,
+                floor: -1,
                 room: -1,
                 fullAddr: c - 1,
                 relation: c >= 4 ? c - 4 : -1,
@@ -10839,6 +10911,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             building: ['楼/院号', '楼栋', '楼号', '楼宇', '栋号'],
             buildingType: ['楼/平房'],
             unit: ['单元', '单元号', '楼门', '门号'],
+            floor: ['楼层', '层数', '所在楼层'],
             room: ['户号', '门牌号', '房号', '室号', '号'],
             fullAddr: ['住址', '居住地址', '现居住地址', '家庭住址', '地址'],
             name: ['姓名（户主填第一个）', '姓名', '居民姓名'],
@@ -10854,6 +10927,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             note: ['备注', '说明']
           });
           if (cols.phone2 === cols.phone) cols.phone2 = -1;
+          if (cols.floor >= 0 && (cols.floor === cols.building || cols.floor === cols.buildingType || cols.floor === cols.unit || cols.floor === cols.room)) cols.floor = -1;
           /* 避免 room 的别名“号”误匹配到“序号/楼号/门号/身份证号/手机号” */
           if (cols.room >= 0 && cols.room === cols.building) cols.room = -1;
           if (cols.room >= 0 && cols.room === cols.unit) cols.room = -1;
@@ -10884,6 +10958,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         var lastComm = '';
         var lastBld = '';
         var lastUnit = '';
+        var lastFloor = '';
         var lastRoom = '';
         var lastFullAddr = '';
 
@@ -10896,6 +10971,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           if (nonEmpty.length === 1 && !isValidId18(normId(nonEmpty[0])) && /^[\u4e00-\u9fa5]{1,10}[甲乙丙丁]?\d*(?:栋|楼|号楼|号院|平房)/.test(nonEmpty[0])) {
             sectionBuilding = nonEmpty[0];
             lastUnit = '';
+            lastFloor = '';
             lastRoom = '';
             lastFullAddr = '';
             continue;
@@ -10913,6 +10989,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           var rawBld = cellVal(row, cols.building);
           var rawBldType = cellVal(row, cols.buildingType);
           var rawUnit = cellVal(row, cols.unit);
+          var rawFloor = cellVal(row, cols.floor);
           var rawRoom = cellVal(row, cols.room);
           var rel = cellVal(row, cols.relation).replace(/^\*+/, '').trim();
 
@@ -10955,16 +11032,6 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             bld = shNameClean;
           }
 
-          if (ur.room) {
-            lastRoom = ur.room;
-            lastUnit = ur.unit || '';
-            if (fullAddr) lastFullAddr = fullAddr;
-          } else if (lastRoom && rel && rel !== '户主') {
-            ur.room = lastRoom;
-            ur.unit = ur.unit || lastUnit;
-            if (!fullAddr && lastFullAddr) fullAddr = lastFullAddr;
-          }
-
           if (!comm && bld) {
             var cm = /^([\u4e00-\u9fa5]{1,8}?)([甲乙丙丁]?\d+(?:栋|号楼|楼|号院|院)|平房)/.exec(bld);
             if (cm) {
@@ -10976,6 +11043,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           }
           if (!comm) comm = '未分小区';
           if (!bld) bld = shNameClean || '未分楼栋';
+
+          var isBungalow = /平房|胡同/.test(rawBldType) || /平房|胡同/.test(bld) || /平房/.test(comm) || /平房|胡同/.test(fullAddr) || !!(parsedAddr && parsedAddr.isBungalow);
+          var floor = inferFloor(rawFloor || (parsedAddr && parsedAddr.floor), ur.room, isBungalow);
+
+          if (ur.room) {
+            lastRoom = ur.room;
+            lastUnit = ur.unit || '';
+            lastFloor = floor || '';
+            if (fullAddr) lastFullAddr = fullAddr;
+          } else if (lastRoom && rel && rel !== '户主') {
+            ur.room = lastRoom;
+            ur.unit = ur.unit || lastUnit;
+            if (!floor && lastFloor && !isBungalow) floor = lastFloor;
+            if (!fullAddr && lastFullAddr) fullAddr = lastFullAddr;
+          }
 
           var gender = cellVal(row, cols.gender) || genderFromId(idCard);
           var calcAge = ageFromId(idCard);
@@ -11015,7 +11097,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             community: comm,
             building: bld,
             unit: ur.unit,
+            floor: floor,
             room: ur.room,
+            isBungalow: isBungalow,
             fullAddr: fullAddr || [comm, bld, ur.unit, ur.room].filter(Boolean).join(''),
             relation: rel || '',
             phone: phone1,
@@ -11638,6 +11722,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       resComm: '',
       resBld: '',
       resUnit: '',
+      resFloor: '',
       resRoom: '',
       resGroupHouse: true,
       /* 老人台账筛选态 */
@@ -11675,6 +11760,22 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var s = [];
       arr.forEach(function (v) { if (v && s.indexOf(v) === -1) s.push(v); });
       return s.sort(function (a, b) { return a.localeCompare(b, 'zh-CN', { numeric: true }); });
+    }
+
+    function uniqueSortedFloors(arr) {
+      var s = [];
+      arr.forEach(function (v) { if (v && s.indexOf(v) === -1) s.push(v); });
+      function rank(f) {
+        if (f === '地下室') return -99;
+        var m = /^(-?\d+)层$/.exec(f);
+        return m ? parseInt(m[1], 10) : 999;
+      }
+      return s.sort(function (a, b) {
+        var ra = rank(a);
+        var rb = rank(b);
+        if (ra !== rb) return ra - rb;
+        return a.localeCompare(b, 'zh-CN', { numeric: true });
+      });
     }
 
     function openModal(html) {
@@ -11931,21 +12032,26 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (ui.resUnit && units.indexOf(ui.resUnit) === -1) ui.resUnit = '';
 
       var byUnit = ui.resUnit ? byBld.filter(function (r) { return r.unit === ui.resUnit; }) : byBld;
-      var rooms = ui.resBld ? uniqueSorted(byUnit.map(function (r) { return r.room; })) : [];
+      var isSelectedBungalow = /平房|胡同/.test(ui.resBld) || /平房|胡同/.test(ui.resComm) || (byUnit.length > 0 && byUnit.every(function (r) { return !!r.isBungalow; }));
+      var floors = isSelectedBungalow ? [] : uniqueSortedFloors(byUnit.map(function (r) { return r.isBungalow ? '' : r.floor; }));
+      if (ui.resFloor && floors.indexOf(ui.resFloor) === -1) ui.resFloor = '';
+
+      var byFloor = ui.resFloor ? byUnit.filter(function (r) { return r.floor === ui.resFloor; }) : byUnit;
+      var rooms = (ui.resBld || ui.resFloor) ? uniqueSorted(byFloor.map(function (r) { return r.room; })) : [];
       if (ui.resRoom && rooms.indexOf(ui.resRoom) === -1) ui.resRoom = '';
 
-      var filtered = byUnit;
+      var filtered = byFloor;
       if (ui.resRoom) filtered = filtered.filter(function (r) { return r.room === ui.resRoom; });
       if (ui.resQuery) {
         var q = ui.resQuery.toLowerCase();
         filtered = filtered.filter(function (r) {
           var er = r.idCard ? mem.elderById.get(r.idCard) : null;
-          var hay = (r.name + ' ' + (r.fullAddr || '') + ' ' + r.community + r.building + r.unit + r.room + ' ' + r.phone + ' ' + (r.phone2 || '') + ' ' + r.idCard + ' ' + (r.note || '') + ' ' + (r.sheetName || '') + ' ' + (er ? er.tags.join(' ') + ' ' + er.typeRaw : '')).toLowerCase();
+          var hay = (r.name + ' ' + (r.fullAddr || '') + ' ' + r.community + r.building + r.unit + (r.floor || '') + r.room + ' ' + r.phone + ' ' + (r.phone2 || '') + ' ' + r.idCard + ' ' + (r.note || '') + ' ' + (r.sheetName || '') + ' ' + (er ? er.tags.join(' ') + ' ' + er.typeRaw : '')).toLowerCase();
           return hay.indexOf(q) !== -1;
         });
       }
 
-      var crumbParts = [ui.resComm, ui.resBld, ui.resUnit, ui.resRoom].filter(Boolean);
+      var crumbParts = [ui.resComm, ui.resBld, ui.resUnit, ui.resFloor, ui.resRoom].filter(Boolean);
       var showLimit = 120;
       var displayList = filtered.slice(0, showLimit);
 
@@ -11999,7 +12105,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         listHtml = displayList.map(renderOneCard).join('');
       }
       if (filtered.length > showLimit) {
-        listHtml += '<div style="text-align:center;font-size:12.5px;color:var(--ink-3);padding:8px;">当前仅展示前 ' + showLimit + ' 条（共匹配 ' + filtered.length + ' 人），请输入姓名或点选楼栋/门牌缩小范围。</div>';
+        listHtml += '<div style="text-align:center;font-size:12.5px;color:var(--ink-3);padding:8px;">当前仅展示前 ' + showLimit + ' 条（共匹配 ' + filtered.length + ' 人），请输入姓名或点选楼栋/楼层/门牌缩小范围。</div>';
       }
 
       host.innerHTML =
@@ -12011,7 +12117,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         '<section class="ld-card ld-stack" style="gap:9px;">' +
           '<div class="ld-toolbar">' +
             '<span style="font-size:12.5px;font-weight:700;color:' + (crumbParts.length ? 'var(--brand-ink)' : 'var(--ink-2)') + ';">' +
-              (crumbParts.length ? ('已定位：' + esc(crumbParts.join(' › '))) : '按住址逐级定位（小区 → 楼栋 → 单元 → 门牌）') +
+              (crumbParts.length ? ('已定位：' + esc(crumbParts.join(' › '))) : '按住址逐级定位（小区 → 楼栋 → 单元 → 楼层 → 门牌）') +
             '</span>' +
             (crumbParts.length ? '<button type="button" class="chip-btn" id="btnResetResAddr" style="min-height:28px;padding:3px 10px;font-size:12px;">清空筛选</button>' : '') +
           '</div>' +
@@ -12026,6 +12132,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           (units.length ? '<div class="ld-cascade-row"><span class="ld-cascade-label">单元</span><div class="ld-pills">' +
             '<button type="button" class="ld-pill' + (!ui.resUnit ? ' is-on' : '') + '" data-ru="">全部</button>' +
             units.map(function (u) { return '<button type="button" class="ld-pill' + (ui.resUnit === u ? ' is-on' : '') + '" data-ru="' + esc(u) + '">' + esc(u) + '</button>'; }).join('') +
+          '</div></div>' : '') +
+          (floors.length ? '<div class="ld-cascade-row"><span class="ld-cascade-label">楼层</span><div class="ld-pills">' +
+            '<button type="button" class="ld-pill' + (!ui.resFloor ? ' is-on' : '') + '" data-rf="">全部</button>' +
+            floors.map(function (fl) { return '<button type="button" class="ld-pill' + (ui.resFloor === fl ? ' is-on' : '') + '" data-rf="' + esc(fl) + '">' + esc(fl) + '</button>'; }).join('') +
           '</div></div>' : '') +
           (rooms.length ? '<div class="ld-cascade-row"><span class="ld-cascade-label">门牌</span><div class="ld-pills">' +
             '<button type="button" class="ld-pill' + (!ui.resRoom ? ' is-on' : '') + '" data-rr="">全部</button>' +
@@ -12051,18 +12161,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var clrBtn = $('#btnClearResSearch');
       if (clrBtn) clrBtn.onclick = function () { ui.resQuery = ''; renderResidents(); };
       var rstBtn = $('#btnResetResAddr');
-      if (rstBtn) rstBtn.onclick = function () { ui.resComm = ''; ui.resBld = ''; ui.resUnit = ''; ui.resRoom = ''; renderResidents(); };
+      if (rstBtn) rstBtn.onclick = function () { ui.resComm = ''; ui.resBld = ''; ui.resUnit = ''; ui.resFloor = ''; ui.resRoom = ''; renderResidents(); };
       var grpChk = $('#chkResGroupHouse');
       if (grpChk) grpChk.onchange = function () { ui.resGroupHouse = grpChk.checked; renderResidents(); };
 
       host.querySelectorAll('[data-rc]').forEach(function (b) {
-        b.onclick = function () { ui.resComm = b.getAttribute('data-rc'); ui.resBld = ''; ui.resUnit = ''; ui.resRoom = ''; renderResidents(); };
+        b.onclick = function () { ui.resComm = b.getAttribute('data-rc'); ui.resBld = ''; ui.resUnit = ''; ui.resFloor = ''; ui.resRoom = ''; renderResidents(); };
       });
       host.querySelectorAll('[data-rb]').forEach(function (b) {
-        b.onclick = function () { ui.resBld = b.getAttribute('data-rb'); ui.resUnit = ''; ui.resRoom = ''; renderResidents(); };
+        b.onclick = function () { ui.resBld = b.getAttribute('data-rb'); ui.resUnit = ''; ui.resFloor = ''; ui.resRoom = ''; renderResidents(); };
       });
       host.querySelectorAll('[data-ru]').forEach(function (b) {
-        b.onclick = function () { ui.resUnit = b.getAttribute('data-ru'); ui.resRoom = ''; renderResidents(); };
+        b.onclick = function () { ui.resUnit = b.getAttribute('data-ru'); ui.resFloor = ''; ui.resRoom = ''; renderResidents(); };
+      });
+      host.querySelectorAll('[data-rf]').forEach(function (b) {
+        b.onclick = function () { ui.resFloor = b.getAttribute('data-rf'); ui.resRoom = ''; renderResidents(); };
       });
       host.querySelectorAll('[data-rr]').forEach(function (b) {
         b.onclick = function () { ui.resRoom = b.getAttribute('data-rr'); renderResidents(); };
