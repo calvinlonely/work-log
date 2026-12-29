@@ -2221,7 +2221,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 18px 14px 16px;
+    padding: 13px 13px 12px;
     background: var(--sidebar-bg);
     border-right: 1px solid var(--line);
     overflow-y: auto;
@@ -2231,40 +2231,40 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 4px 8px 18px;
+    padding: 2px 8px 11px;
   }
   .sidebar-logo {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     border-radius: 10px;
     background: var(--brand);
     color: #fff;
     display: grid;
     place-items: center;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
     flex: none;
   }
   .sidebar-brand-title { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.25; }
-  .sidebar-brand-sub { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+  .sidebar-brand-sub { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
 
   .sidebar-nav {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
   }
   .side-nav-btn {
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 44px;
-    padding: 9px 12px;
+    min-height: 38px;
+    padding: 7px 11px;
     border: none;
-    border-radius: 12px;
+    border-radius: 11px;
     background: transparent;
     color: var(--ink-2);
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 500;
     text-align: left;
     transition: background .15s, color .15s;
@@ -2289,8 +2289,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   .sidebar-section {
-    margin-top: 20px;
-    padding-top: 16px;
+    margin-top: 10px;
+    padding-top: 10px;
     border-top: 1px solid var(--line-soft);
   }
   .sidebar-section-title {
@@ -2323,8 +2323,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   .sidebar-footer {
-    margin-top: 16px;
-    padding-top: 12px;
+    margin-top: 10px;
+    padding-top: 10px;
     border-top: 1px solid var(--line-soft);
   }
   .sidebar-cloud-card {
@@ -2471,10 +2471,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 }
 
 /* ---------- Sidebar Business Groups & Unified Auto-Sync ---------- */
-.side-group { margin-top: 12px; }
-.side-group:first-of-type { margin-top: 4px; }
+.side-group { margin-top: 8px; }
+.side-group:first-of-type { margin-top: 2px; }
 .side-group + .side-group {
-  padding-top: 12px;
+  padding-top: 8px;
   border-top: 1px solid var(--line-soft);
 }
 .side-group-head {
@@ -2482,12 +2482,12 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 30px;
-  padding: 2px 10px 6px;
+  min-height: 26px;
+  padding: 2px 10px 4px;
   border: none;
   background: transparent;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: .04em;
   text-align: left;
@@ -5020,8 +5020,27 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             });
           }
           if (!res.ok) {
-            return res.text().then(function () {
-              throw new Error('Drive API 错误 (' + res.status + ')');
+            return res.text().then(function (bodyText) {
+              var reason = '';
+              var detail = '';
+              try {
+                var parsed = JSON.parse(bodyText);
+                if (parsed && parsed.error) {
+                  detail = parsed.error.message || '';
+                  if (Array.isArray(parsed.error.errors) && parsed.error.errors[0]) {
+                    reason = parsed.error.errors[0].reason || '';
+                  }
+                  if (!reason && parsed.error.status) reason = parsed.error.status;
+                }
+              } catch (e) {}
+              var apiLabel = /sheets\.googleapis\.com/i.test(url) ? 'Sheets API' : 'Drive API';
+              var msg = apiLabel + ' 错误 (' + res.status + (reason ? ' ' + reason : '') + ')';
+              if (detail) msg += '：' + detail;
+              var err = new Error(msg);
+              err.status = res.status;
+              err.reason = reason;
+              err.detail = detail;
+              throw err;
             });
           }
           return res;
@@ -6455,15 +6474,79 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       });
     }
 
+    function getSheetsApiEnableUrl() {
+      var cid = getClientId() || '';
+      var projNum = /^\d+/.test(cid) ? cid.split('-')[0] : '';
+      return 'https://console.cloud.google.com/apis/library/sheets.googleapis.com' + (projNum ? ('?project=' + encodeURIComponent(projNum)) : '');
+    }
+
+    function downloadGoogleSheetViaSheetsApi(fileId) {
+      var metaUrl = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(fileId) +
+        '?fields=' + encodeURIComponent('sheets(properties(title,sheetType))');
+      return apiFetch(metaUrl)
+        .then(function (r) { return r.json(); })
+        .then(function (doc) {
+          var sheetProps = (doc && doc.sheets ? doc.sheets : [])
+            .map(function (s) { return s && s.properties; })
+            .filter(function (p) { return p && p.title && (!p.sheetType || p.sheetType === 'GRID'); });
+          if (!sheetProps.length) return [];
+
+          var titles = sheetProps.map(function (p) { return p.title; });
+          var chunks = [];
+          for (var i = 0; i < titles.length; i += 10) {
+            chunks.push(titles.slice(i, i + 10));
+          }
+
+          var allSheets = [];
+          var p = Promise.resolve();
+          chunks.forEach(function (chunk) {
+            p = p.then(function () {
+              var qs = chunk.map(function (t) {
+                var quoted = "'" + String(t).replace(/'/g, "''") + "'";
+                return 'ranges=' + encodeURIComponent(quoted);
+              }).join('&');
+              var batchUrl = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(fileId) +
+                '/values:batchGet?' + qs + '&majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE';
+              return apiFetch(batchUrl).then(function (r) { return r.json(); }).then(function (data) {
+                var vrs = (data && data.valueRanges) || [];
+                chunk.forEach(function (t, idx) {
+                  var vr = vrs[idx];
+                  allSheets.push({ name: t, rows: (vr && Array.isArray(vr.values)) ? vr.values : [] });
+                });
+              });
+            });
+          });
+          return p.then(function () { return allSheets; });
+        });
+    }
+
     function downloadSpreadsheet(fileId, mimeTypeHint) {
       var metaP = mimeTypeHint ? Promise.resolve({ id: fileId, mimeType: mimeTypeHint }) : getFileMeta(fileId);
       return metaP.then(function (meta) {
         var mt = (meta && meta.mimeType) || '';
         if (mt === 'application/vnd.google-apps.spreadsheet') {
-          var exportUrl = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) +
-            '/export?mimeType=' + encodeURIComponent('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-          return apiFetch(exportUrl).then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
-            return SheetKit.parseXlsxBuffer(ab);
+          /* 优先使用 Google Sheets API v4：无 10MB 导出上限，读取多工作表更快更稳 */
+          return downloadGoogleSheetViaSheetsApi(fileId).catch(function (sheetsErr) {
+            /* 回退至 Drive .xlsx 导出（兼容未开启 Sheets API 时的中小型表格） */
+            var exportUrl = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) +
+              '/export?mimeType=' + encodeURIComponent('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            return apiFetch(exportUrl)
+              .then(function (r) { return r.arrayBuffer(); })
+              .then(function (ab) { return SheetKit.parseXlsxBuffer(ab); })
+              .catch(function (exportErr) {
+                var isSizeLimit = !!(exportErr && (exportErr.reason === 'exportSizeLimitExceeded' || /too large to be exported/i.test(exportErr.message || '')));
+                var sheetsDisabled = !!(sheetsErr && (sheetsErr.status === 403 || /has not been used|disabled|accessNotConfigured|PERMISSION_DENIED/i.test(sheetsErr.message || '')));
+                if (isSizeLimit || (exportErr && exportErr.status === 403 && sheetsDisabled)) {
+                  var friendly = new Error(
+                    '该 Google 表格体积较大，超出了 Drive 导出接口 10MB 限制（403 exportSizeLimitExceeded）。' +
+                    '解决方法（任选其一）：① 点击下方按钮在 Google Cloud 控制台一键启用「Google Sheets API」（免费、无需重新授权，点完回到本页点重新加载即可秒开全部工作表）；② 或将该表另存为 .xlsx 文件放回网盘并重新绑定。'
+                  );
+                  friendly.code = 'LARGE_SHEET_NEEDS_SHEETS_API';
+                  friendly.enableUrl = getSheetsApiEnableUrl();
+                  throw friendly;
+                }
+                throw exportErr;
+              });
           });
         }
         if (mt === 'text/csv' || /\.csv$/i.test((meta && meta.name) || '')) {
@@ -10453,12 +10536,16 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       basicLoading: false,
       basicModTime: '',
       basicErr: '',
+      basicErrCode: '',
+      basicErrUrl: '',
       basicRows: [],
       basicById: new Map(),
       elderLoaded: false,
       elderLoading: false,
       elderModTime: '',
       elderErr: '',
+      elderErrCode: '',
+      elderErrUrl: '',
       elderRows: [],
       elderById: new Map(),
       elderUnmatched: [],
@@ -10469,7 +10556,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     };
 
     function normId(s) {
-      return String(s == null ? '' : s).replace(/[\s\-_]+/g, '').toUpperCase();
+      return String(s == null ? '' : s).replace(/^['`‘’\s]+/, '').replace(/[\s\-_'"`‘’]+/g, '').toUpperCase();
     }
 
     function isValidId18(id) {
@@ -10587,6 +10674,150 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       return { unit: unit, room: room };
     }
 
+    function parseCombinedAddress(rawAddr, sectionBuilding, sheetName) {
+      var full = String(rawAddr || '').trim();
+      var s = full.replace(/\s+/g, '');
+      var comm = '';
+      var bld = '';
+      var unit = '';
+      var room = '';
+
+      if (s) {
+        /* 去掉行政区划前缀，尽量统一到小区简称（如 二条/四里/五里/六里/一里/四条） */
+        var stripped = s.replace(/^(?:北京市)?(?:西城区)?(?:月坛街道)?/, '');
+        if (/^真武庙(?:[一二三四五六七八九十]+[里条]|平房)/.test(stripped)) {
+          stripped = stripped.replace(/^真武庙/, '');
+        }
+        var rest = stripped;
+
+        var m1 = /^([\u4e00-\u9fa5]{1,10}?)([甲乙丙丁]?\d+(?:号楼|号院|号平房|栋|楼|院))(.*)$/.exec(stripped);
+        if (m1) {
+          comm = m1[1];
+          bld = m1[2];
+          rest = m1[3] || '';
+          /* 若为“XX8号院1号楼2单元301”，把“XX8号院”作为小区、“1号楼”作为楼栋 */
+          var subBld = /^([甲乙丙丁]?\d+(?:号楼|栋|楼))(.*)$/.exec(rest);
+          if (subBld && /院$/.test(bld)) {
+            comm = comm + bld;
+            bld = subBld[1];
+            rest = subBld[2] || '';
+          }
+        } else {
+          var m2 = /^([\u4e00-\u9fa5]{1,10}?)(平房|宿舍|大院|胡同)(.*)$/.exec(stripped);
+          if (m2) {
+            comm = m2[1];
+            bld = m2[2];
+            rest = m2[3] || '';
+          } else {
+            var m3 = /^([\u4e00-\u9fa5]{1,10}?)([甲乙丙丁]\d+)(?:[-－—]|(?=\d+(?:单元|门|号)))(.*)$/.exec(stripped);
+            if (m3) {
+              comm = m3[1];
+              bld = m3[2];
+              rest = m3[3] || '';
+            }
+          }
+        }
+
+        rest = rest.replace(/^[-－—、\s]+/, '');
+        /* 去掉中间楼层描述（如 “5层1单元601” -> “1单元601”）以便单元/门牌级联干净 */
+        var floorTrim = /^(?:\d+层|[一二三四五六七八九十]+层)(.+)$/.exec(rest);
+        if (floorTrim) rest = floorTrim[1];
+
+        var mu = /^([甲乙丙丁东西南北\d]+(?:单元|号门|门|梯))\s*[-－—]?\s*(.*)$/.exec(rest);
+        if (mu) {
+          unit = mu[1];
+          room = (mu[2] || '').replace(/^[-－—\s]+/, '');
+        } else {
+          var mu2 = /^([1-9])[-－](\d{2,4}号?)$/.exec(rest);
+          if (mu2) {
+            unit = mu2[1] + '单元';
+            room = mu2[2];
+          } else {
+            room = rest.replace(/^[-－—\s]+/, '');
+          }
+        }
+      }
+
+      /* 若住址列未含小区/楼栋，尝试从分节标题或工作表名补全 */
+      var hint = String(sectionBuilding || '').trim() || (!/^Sheet\d+$/i.test(String(sheetName || '').trim()) ? String(sheetName || '').trim() : '');
+      if ((!comm || !bld) && hint) {
+        var mh = /^([\u4e00-\u9fa5]{1,10}?)([甲乙丙丁]?\d+(?:号楼|号院|栋|楼|院)|平房)/.exec(hint.replace(/\s+/g, ''));
+        if (mh) {
+          if (!comm) comm = mh[1];
+          if (!bld) bld = mh[2];
+        } else if (!bld) {
+          bld = hint;
+        }
+      }
+
+      return { community: comm, building: bld, unit: unit, room: room, fullAddr: full };
+    }
+
+    function calibrateShiftedBasicCols(rows, hIdx, cols) {
+      if (cols.name < 0) return;
+      var checked = 0;
+      var numNameHits = 0;
+      var shiftedNameHits = 0;
+      var shiftedGenderHits = 0;
+      for (var r = hIdx + 1; r < rows.length && checked < 12; r++) {
+        var row = rows[r] || [];
+        var c0 = cellVal(row, cols.name);
+        var c2 = cellVal(row, cols.name + 2);
+        var c3 = cellVal(row, cols.name + 3);
+        if (!c0 && !c2) continue;
+        checked++;
+        if (/^\d+$/.test(c0)) numNameHits++;
+        if (/^[\u4e00-\u9fa5·]{2,6}$/.test(c2)) shiftedNameHits++;
+        if (/^(男|女)$/.test(c3)) shiftedGenderHits++;
+      }
+      /* 处理个别工作表表头左移两列的情况（数据实际为：序号 | 与户主关系 | 姓名 | 性别 | 住址） */
+      if (checked >= 3 && numNameHits >= Math.ceil(checked * 0.6) && shiftedNameHits >= Math.ceil(checked * 0.6) && shiftedGenderHits >= Math.ceil(checked * 0.5)) {
+        var base = cols.name;
+        cols.relation = base + 1;
+        cols.name = base + 2;
+        cols.gender = base + 3;
+        cols.fullAddr = base + 4;
+        if (cols.building === base + 3 || cols.building === base + 4) cols.building = -1;
+        if (cols.buildingType === base + 3 || cols.buildingType === base + 4) cols.buildingType = -1;
+      }
+    }
+
+    function detectHeaderlessBasicCols(rows) {
+      var limit = Math.min(rows.length, 15);
+      for (var r = 0; r < limit; r++) {
+        var row = rows[r] || [];
+        for (var c = 3; c < row.length; c++) {
+          var idCand = normId(row[c]);
+          if (isValidId18(idCand)) {
+            var genderCand = cellVal(row, c - 2);
+            var nameCand = cellVal(row, c - 3);
+            if (/^[\u4e00-\u9fa5·]{2,6}$/.test(nameCand) && (!genderCand || /^(男|女)$/.test(genderCand))) {
+              return {
+                community: -1,
+                building: -1,
+                buildingType: -1,
+                unit: -1,
+                room: -1,
+                fullAddr: c - 1,
+                relation: c >= 4 ? c - 4 : -1,
+                name: c - 3,
+                gender: c - 2,
+                idCard: c,
+                age: -1,
+                phone: c + 1,
+                phone2: c + 2,
+                residence: -1,
+                fireKey: -1,
+                workUnit: -1,
+                note: -1
+              };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
     function parseBasicResidents(sheets) {
       var out = [];
       var byId = new Map();
@@ -10594,44 +10825,119 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
       (sheets || []).forEach(function (sh) {
         var rows = sh.rows || [];
-        var hIdx = findHeaderRow(rows, ['姓名', '居民姓名'], ['身份证', '户号', '门牌', '房号', '手机', '电话']);
-        if (hIdx < 0) return;
+        var hIdx = findHeaderRow(rows, ['姓名', '居民姓名'], ['身份证', '住址', '户号', '门牌', '房号', '手机', '电话']);
+        var cols = null;
+        var headerRow = null;
+        var startRow = 0;
 
-        var cols = mapColumns(rows[hIdx], {
-          community: ['小区/院', '小区', '院落', '所属小区', '社区'],
-          building: ['楼/院号', '楼栋', '楼号', '楼宇', '栋号'],
-          unit: ['单元', '单元号', '楼门'],
-          room: ['户号', '门牌号', '房号', '室号'],
-          name: ['姓名（户主填第一个）', '姓名', '居民姓名'],
-          relation: ['与户主关系', '户主关系', '关系'],
-          gender: ['性别'],
-          idCard: ['身份证号', '身份证号码', '证件号', '身份证'],
-          age: ['年龄（只写数字）', '年龄'],
-          phone: ['手机号', '联系电话', '手机', '电话'],
-          residence: ['产权性质', '与业主关系', '居住类型', '户籍性质'],
-          fireKey: ['消防重点人', '重点人'],
-          workUnit: ['工作单位', '退休单位'],
-          note: ['备注', '说明']
-        });
+        if (hIdx >= 0) {
+          headerRow = rows[hIdx] || [];
+          cols = mapColumns(headerRow, {
+            community: ['小区/院', '小区', '院落', '所属小区', '社区'],
+            building: ['楼/院号', '楼栋', '楼号', '楼宇', '栋号'],
+            buildingType: ['楼/平房'],
+            unit: ['单元', '单元号', '楼门', '门号'],
+            room: ['户号', '门牌号', '房号', '室号', '号'],
+            fullAddr: ['住址', '居住地址', '现居住地址', '家庭住址', '地址'],
+            name: ['姓名（户主填第一个）', '姓名', '居民姓名'],
+            relation: ['与户主关系', '户主关系', '关系'],
+            gender: ['性别'],
+            idCard: ['身份证号', '身份证号码', '证件号', '身份证'],
+            age: ['年龄（只写数字）', '年龄'],
+            phone: ['联系电话1', '手机号', '联系电话', '手机', '电话'],
+            phone2: ['联系电话2', '电话2', '备用电话', '亲属电话'],
+            residence: ['产权性质', '与业主关系', '居住类型', '户籍性质'],
+            fireKey: ['消防重点人', '重点人'],
+            workUnit: ['工作单位', '退休单位'],
+            note: ['备注', '说明']
+          });
+          if (cols.phone2 === cols.phone) cols.phone2 = -1;
+          /* 避免 room 的别名“号”误匹配到“序号/楼号/门号/身份证号/手机号” */
+          if (cols.room >= 0 && cols.room === cols.building) cols.room = -1;
+          if (cols.room >= 0 && cols.room === cols.unit) cols.room = -1;
+          if (cols.room >= 0 && cols.room === cols.idCard) cols.room = -1;
+          if (cols.room >= 0 && cols.room === cols.phone) cols.room = -1;
+          if (cols.room >= 0 && /^序号$/.test(String(headerRow[cols.room] || '').replace(/\s+/g, ''))) cols.room = -1;
+          calibrateShiftedBasicCols(rows, hIdx, cols);
+          startRow = hIdx + 1;
+        } else {
+          cols = detectHeaderlessBasicCols(rows);
+          if (!cols) return;
+          startRow = 0;
+        }
 
         var shNameClean = String(sh.name || '').trim();
+        var sectionBuilding = '';
+        /* 若表头上方存在单格分节标题（如第 1 行“六里2栋”），记录作为默认楼栋提示 */
+        for (var pre = 0; pre < startRow; pre++) {
+          var preNonEmpty = (rows[pre] || []).map(function (c) { return String(c == null ? '' : c).trim(); }).filter(Boolean);
+          if (preNonEmpty.length === 1 && /^[\u4e00-\u9fa5]{1,10}[甲乙丙丁]?\d*(?:栋|楼|号楼|号院|平房)/.test(preNonEmpty[0])) {
+            sectionBuilding = preNonEmpty[0];
+          }
+        }
+
+        var unitHdr = (headerRow && cols.unit >= 0) ? String(headerRow[cols.unit] || '').trim() : '';
+        var roomHdr = (headerRow && cols.room >= 0) ? String(headerRow[cols.room] || '').trim() : '';
+
         var lastComm = '';
         var lastBld = '';
         var lastUnit = '';
         var lastRoom = '';
+        var lastFullAddr = '';
 
-        for (var r = hIdx + 1; r < rows.length; r++) {
+        for (var r = startRow; r < rows.length; r++) {
           var row = rows[r] || [];
+          var nonEmpty = row.map(function (c) { return String(c == null ? '' : c).trim(); }).filter(Boolean);
+          if (!nonEmpty.length) continue;
+
+          /* 检测表中段出现的楼栋分节标题行（如 “六里3栋”“六里4栋”） */
+          if (nonEmpty.length === 1 && !isValidId18(normId(nonEmpty[0])) && /^[\u4e00-\u9fa5]{1,10}[甲乙丙丁]?\d*(?:栋|楼|号楼|号院|平房)/.test(nonEmpty[0])) {
+            sectionBuilding = nonEmpty[0];
+            lastUnit = '';
+            lastRoom = '';
+            lastFullAddr = '';
+            continue;
+          }
+
           var name = cellVal(row, cols.name);
           var idRaw = cellVal(row, cols.idCard);
           var idCard = normId(idRaw);
           if (!name && !idCard) continue;
-          if (name === '姓名' || name === '合计' || name === '总计') continue;
+          if (name === '姓名' || name === '居民姓名' || name === '合计' || name === '总计') continue;
+          if (/^序号$/.test(cellVal(row, 0)) && /住址|身份证/.test(nonEmpty.join(' '))) continue;
 
-          var comm = cellVal(row, cols.community);
-          var bld = cellVal(row, cols.building);
-          var ur = splitUnitRoom(cellVal(row, cols.unit), cellVal(row, cols.room));
-          var rel = cellVal(row, cols.relation);
+          var rawFullAddr = cellVal(row, cols.fullAddr);
+          var rawComm = cellVal(row, cols.community);
+          var rawBld = cellVal(row, cols.building);
+          var rawBldType = cellVal(row, cols.buildingType);
+          var rawUnit = cellVal(row, cols.unit);
+          var rawRoom = cellVal(row, cols.room);
+          var rel = cellVal(row, cols.relation).replace(/^\*+/, '').trim();
+
+          var comm = rawComm;
+          var bld = rawBld;
+          if (bld && /^\d+$/.test(bld) && rawBldType) {
+            bld = /平房/.test(rawBldType) ? ('平房' + bld) : (bld + '楼');
+          } else if (!bld && rawBldType && /平房/.test(rawBldType)) {
+            bld = '平房';
+          }
+          if (rawUnit && /^\d+$/.test(rawUnit)) {
+            rawUnit = /门/.test(unitHdr) ? (rawUnit + '门') : (rawUnit + '单元');
+          }
+          if (rawRoom && /^\d+$/.test(rawRoom) && /^号$/.test(roomHdr)) {
+            rawRoom = rawRoom + '号';
+          }
+          var ur = splitUnitRoom(rawUnit, rawRoom);
+
+          var parsedAddr = rawFullAddr ? parseCombinedAddress(rawFullAddr, sectionBuilding, shNameClean) : null;
+          if (parsedAddr) {
+            if (!comm && parsedAddr.community) comm = parsedAddr.community;
+            if ((!bld || /^\d+$/.test(rawBld)) && parsedAddr.building) bld = parsedAddr.building;
+            if (!ur.unit && parsedAddr.unit) ur.unit = parsedAddr.unit;
+            if (!ur.room && parsedAddr.room) ur.room = parsedAddr.room;
+          }
+
+          var fullAddr = rawFullAddr || '';
 
           /* 同户向下继承住址：若本行无房号但紧跟在户主/同户下，则沿用上一行住址 */
           if (comm) lastComm = comm;
@@ -10639,19 +10945,32 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
           if (bld) lastBld = bld;
           else if (lastBld) bld = lastBld;
-          else if (shNameClean && !/^Sheet\d+$/i.test(shNameClean)) bld = shNameClean;
+          else if (sectionBuilding) {
+            var secParsed = parseCombinedAddress(sectionBuilding, '', shNameClean);
+            if (!comm && secParsed.community) comm = secParsed.community;
+            bld = secParsed.building || sectionBuilding;
+          } else if (shNameClean && !/^Sheet\d+$/i.test(shNameClean)) {
+            bld = shNameClean;
+          }
 
           if (ur.room) {
             lastRoom = ur.room;
             lastUnit = ur.unit || '';
+            if (fullAddr) lastFullAddr = fullAddr;
           } else if (lastRoom && rel && rel !== '户主') {
             ur.room = lastRoom;
             ur.unit = ur.unit || lastUnit;
+            if (!fullAddr && lastFullAddr) fullAddr = lastFullAddr;
           }
 
           if (!comm && bld) {
-            var cm = /^([\u4e00-\u9fa5]{2,8}?)(\d+栋|\d+号楼|\d+院)/.exec(bld);
-            comm = cm ? cm[1] : '默认小区';
+            var cm = /^([\u4e00-\u9fa5]{1,8}?)([甲乙丙丁]?\d+(?:栋|号楼|楼|号院|院)|平房)/.exec(bld);
+            if (cm) {
+              comm = cm[1];
+              bld = cm[2];
+            } else {
+              comm = '默认小区';
+            }
           }
           if (!comm) comm = '未分小区';
           if (!bld) bld = shNameClean || '未分楼栋';
@@ -10660,7 +10979,26 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           var calcAge = ageFromId(idCard);
           var rawAgeNum = parseInt(cellVal(row, cols.age), 10);
           var age = (calcAge != null) ? calcAge : (isNaN(rawAgeNum) ? null : rawAgeNum);
-          var phone = cleanPhone(cellVal(row, cols.phone));
+
+          var rawP1 = cellVal(row, cols.phone);
+          var rawP2 = cellVal(row, cols.phone2);
+          var noteParts = [];
+          var baseNote = cellVal(row, cols.note);
+          if (baseNote) noteParts.push(baseNote);
+
+          var p1Dial = firstDialNumber(rawP1);
+          var p2Dial = firstDialNumber(rawP2);
+          var phone1 = p1Dial ? cleanPhone(rawP1) : '';
+          var phone2 = p2Dial ? cleanPhone(rawP2) : '';
+          if (rawP1 && !p1Dial && /[\u4e00-\u9fa5]/.test(rawP1)) noteParts.push(rawP1);
+          if (rawP2 && !p2Dial && /[\u4e00-\u9fa5]/.test(rawP2)) noteParts.push(rawP2);
+          if (!phone1 && phone2) {
+            phone1 = phone2;
+            phone2 = '';
+          }
+          if (phone2 && phone2 === phone1) phone2 = '';
+          var phonesText = [phone1, phone2].filter(Boolean).join(' / ');
+
           var key = idCard || (comm + '|' + bld + '|' + ur.unit + '|' + ur.room + '|' + name);
           if (seenKey.has(key)) continue;
           seenKey.add(key);
@@ -10676,12 +11014,15 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             building: bld,
             unit: ur.unit,
             room: ur.room,
+            fullAddr: fullAddr || [comm, bld, ur.unit, ur.room].filter(Boolean).join(''),
             relation: rel || '',
-            phone: phone,
+            phone: phone1,
+            phone2: phone2,
+            phonesText: phonesText,
             residence: cellVal(row, cols.residence),
             fireKey: cellVal(row, cols.fireKey),
             workUnit: cellVal(row, cols.workUnit),
-            note: cellVal(row, cols.note),
+            note: noteParts.join('；'),
             sheetName: shNameClean
           };
           out.push(item);
@@ -10825,6 +11166,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         tasks.push((function () {
           mem.basicLoading = true;
           mem.basicErr = '';
+          mem.basicErrCode = '';
+          mem.basicErrUrl = '';
           return GDrive.getFileMeta(cfg.basicTableId).then(function (meta) {
             if (!opts.force && mem.basicLoaded && meta && meta.modifiedTime && meta.modifiedTime === mem.basicModTime) {
               return null;
@@ -10839,12 +11182,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
               });
           }).catch(function (err) {
             mem.basicErr = (err && err.message) || '居民基础表读取失败';
+            mem.basicErrCode = (err && err.code) || '';
+            mem.basicErrUrl = (err && err.enableUrl) || '';
           }).finally(function () {
             mem.basicLoading = false;
           });
         })());
       } else {
-        mem.basicRows = []; mem.basicById = new Map(); mem.basicLoaded = false; mem.basicModTime = '';
+        mem.basicRows = []; mem.basicById = new Map(); mem.basicLoaded = false; mem.basicModTime = ''; mem.basicErr = ''; mem.basicErrCode = ''; mem.basicErrUrl = '';
       }
 
       /* 2. 老人专项台账表（modifiedTime 未变直接跳过） */
@@ -10852,6 +11197,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         tasks.push((function () {
           mem.elderLoading = true;
           mem.elderErr = '';
+          mem.elderErrCode = '';
+          mem.elderErrUrl = '';
           return GDrive.getFileMeta(cfg.elderTableId).then(function (meta) {
             if (!opts.force && mem.elderLoaded && meta && meta.modifiedTime && meta.modifiedTime === mem.elderModTime) {
               return null;
@@ -10866,12 +11213,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
               });
           }).catch(function (err) {
             mem.elderErr = (err && err.message) || '老人台账读取失败';
+            mem.elderErrCode = (err && err.code) || '';
+            mem.elderErrUrl = (err && err.enableUrl) || '';
           }).finally(function () {
             mem.elderLoading = false;
           });
         })());
       } else {
-        mem.elderRows = []; mem.elderById = new Map(); mem.elderLoaded = false; mem.elderModTime = '';
+        mem.elderRows = []; mem.elderById = new Map(); mem.elderLoaded = false; mem.elderModTime = ''; mem.elderErr = ''; mem.elderErrCode = ''; mem.elderErrUrl = '';
       }
 
       return Promise.all(tasks).then(function () {
@@ -11422,6 +11771,17 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       runSearch();
     }
 
+    function renderTableLoadErrorHtml(title, msg, code, enableUrl, retryId, settingsId) {
+      var actionBtns = '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px;">';
+      if (code === 'LARGE_SHEET_NEEDS_SHEETS_API' && enableUrl) {
+        actionBtns += '<a class="btn-primary" href="' + esc(enableUrl) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;">去启用 Google Sheets API ↗</a>';
+      }
+      actionBtns += '<button type="button" class="' + (code === 'LARGE_SHEET_NEEDS_SHEETS_API' ? 'chip-btn' : 'btn-primary') + '" id="' + retryId + '">重新加载</button>';
+      actionBtns += '<button type="button" class="chip-btn" id="' + settingsId + '">更换绑定表</button>';
+      actionBtns += '</div>';
+      return '<div class="ld-empty" style="max-width:620px;margin:0 auto;"><b>' + esc(title) + '</b><div style="text-align:left;line-height:1.65;margin-top:6px;">' + esc(msg) + '</div>' + actionBtns + '</div>';
+    }
+
     /* ---------------- 2. 居民台账（PC/平板 & 手机双端） ---------------- */
     function renderResidents() {
       var host = el.residentsBody;
@@ -11444,8 +11804,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         return;
       }
       if (mem.basicErr && !mem.basicLoaded) {
-        host.innerHTML = '<div class="ld-empty"><b>读取居民名册失败</b>' + esc(mem.basicErr) + '<br><button type="button" class="btn-primary" id="btnResRetry">重新加载</button></div>';
+        host.innerHTML = renderTableLoadErrorHtml('读取居民名册失败', mem.basicErr, mem.basicErrCode, mem.basicErrUrl, 'btnResRetry', 'btnResChangeBind');
         $('#btnResRetry').onclick = function () { LedgerStore.syncBoundTables({ force: true }); };
+        $('#btnResChangeBind').onclick = function () { if (openSettingsPanel) openSettingsPanel(); };
         return;
       }
 
@@ -11471,7 +11832,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         var q = ui.resQuery.toLowerCase();
         filtered = filtered.filter(function (r) {
           var er = r.idCard ? mem.elderById.get(r.idCard) : null;
-          var hay = (r.name + ' ' + r.community + r.building + r.unit + r.room + ' ' + r.phone + ' ' + r.idCard + ' ' + (r.note || '') + ' ' + (er ? er.tags.join(' ') + ' ' + er.typeRaw : '')).toLowerCase();
+          var hay = (r.name + ' ' + (r.fullAddr || '') + ' ' + r.community + r.building + r.unit + r.room + ' ' + r.phone + ' ' + (r.phone2 || '') + ' ' + r.idCard + ' ' + (r.note || '') + ' ' + (r.sheetName || '') + ' ' + (er ? er.tags.join(' ') + ' ' + er.typeRaw : '')).toLowerCase();
           return hay.indexOf(q) !== -1;
         });
       }
@@ -11482,8 +11843,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
       function renderOneCard(r) {
         var er = r.idCard ? mem.elderById.get(r.idCard) : null;
-        var dial = LedgerStore.firstDialNumber(r.phone);
-        var addrLine = [r.community, r.building, r.unit, r.room].filter(Boolean).join(' · ');
+        var dial = LedgerStore.firstDialNumber(r.phone) || LedgerStore.firstDialNumber(r.phone2);
+        var addrLine = [r.community, r.building, r.unit, r.room].filter(Boolean).join(' · ') || r.fullAddr || '—';
+        var phoneDisplay = r.phonesText || r.phone || r.phone2 || '';
         var tagsHtml = '';
         if (r.relation) tagsHtml += '<span class="ld-tag neutral">' + esc(r.relation) + '</span>';
         if (r.fireKey && !/^(否|无|0)$/.test(r.fireKey)) tagsHtml += '<span class="ld-tag danger">消防重点</span>';
@@ -11498,7 +11860,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             '<div class="res-card-head"><span class="res-name">' + esc(r.name) + '</span>' +
               '<span class="res-sub">' + esc([r.gender, r.age != null ? (r.age + '岁') : ''].filter(Boolean).join(' · ')) + '</span>' +
               tagsHtml + '</div>' +
-            '<div class="res-addr"><b>' + esc(addrLine) + '</b>' + (r.phone ? ' &nbsp;|&nbsp; ' + esc(r.phone) : '') + '</div>' +
+            '<div class="res-addr"><b>' + esc(addrLine) + '</b>' + (phoneDisplay ? ' &nbsp;|&nbsp; ' + esc(phoneDisplay) : '') + '</div>' +
             (er ? '<div class="res-elder-banner"><b>老龄档案：</b>' + esc(er.typeRaw || er.tags.join('、')) + (er.emergencyName ? ' · 紧急联系：' + esc(er.emergencyName) : '') + '</div>' : '') +
           '</div>' +
           (dial
@@ -11513,7 +11875,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       } else if (ui.resGroupHouse) {
         var groups = new Map();
         displayList.forEach(function (r) {
-          var hk = [r.community, r.building, r.unit, r.room].filter(Boolean).join(' ');
+          var hk = [r.community, r.building, r.unit, r.room].filter(Boolean).join(' ') || r.fullAddr || '未分户';
           if (!groups.has(hk)) groups.set(hk, []);
           groups.get(hk).push(r);
         });
@@ -11535,7 +11897,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       host.innerHTML =
         '<div class="ld-search-box">' +
           '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>' +
-          '<input type="search" id="ldResSearch" value="' + esc(ui.resQuery) + '" placeholder="搜姓名、门牌号（如 301）、手机号或身份证后 4 位…">' +
+          '<input type="search" id="ldResSearch" value="' + esc(ui.resQuery) + '" placeholder="搜姓名、住址/门牌号（如 301）、手机号或身份证后 4 位…">' +
           (ui.resQuery ? '<button type="button" class="ld-search-clear" id="btnClearResSearch" aria-label="清空">×</button>' : '') +
         '</div>' +
         '<section class="ld-card ld-stack" style="gap:9px;">' +
@@ -11618,9 +11980,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       var gender = (r && r.gender) || (er && er.gender) || '';
       var age = (r && r.age != null) ? r.age : (er ? er.age : null);
       var phone = (r && r.phone) || (er && er.phone) || '';
+      var phone2 = (r && r.phone2) || '';
       var dial = LedgerStore.firstDialNumber(phone);
+      var dial2 = LedgerStore.firstDialNumber(phone2);
       var emDial = er ? LedgerStore.firstDialNumber(er.emergencyPhone) : '';
-      var addr = r ? [r.community, r.building, r.unit, r.room].filter(Boolean).join(' ') : ((er && er.liveAddr) || (er && er.regAddr) || '');
+      var addr = r ? (r.fullAddr || [r.community, r.building, r.unit, r.room].filter(Boolean).join(' ')) : ((er && er.liveAddr) || (er && er.regAddr) || '');
 
       var housemates = r ? mem.basicRows.filter(function (x) {
         return x.key !== r.key && x.community === r.community && x.building === r.building && x.unit === r.unit && x.room && x.room === r.room;
@@ -11633,11 +11997,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             (dial ? '<a class="ld-call-btn" href="tel:' + esc(dial) + '">拨打本人</a>' : '<button type="button" class="ld-call-btn soft" disabled>无本人号码</button>') +
             (emDial
               ? '<a class="ld-call-btn soft" href="tel:' + esc(emDial) + '">拨打紧急联系人</a>'
-              : (phone ? '<button type="button" class="ld-call-btn soft" id="btnCopyResPhone">复制手机号</button>' : '<button type="button" class="ld-call-btn soft" id="btnCopyResAddr">复制住址</button>')) +
+              : (dial2
+                ? '<a class="ld-call-btn soft" href="tel:' + esc(dial2) + '">拨打备用电话</a>'
+                : (phone ? '<button type="button" class="ld-call-btn soft" id="btnCopyResPhone">复制手机号</button>' : '<button type="button" class="ld-call-btn soft" id="btnCopyResAddr">复制住址</button>'))) +
           '</div>' +
           '<div class="ld-card" style="box-shadow:none;background:var(--card-sub);">' +
             '<div class="ld-kv-row"><span class="ld-kv-k">详细住址</span><span class="ld-kv-v">' + esc(addr || '—') + '</span></div>' +
             '<div class="ld-kv-row"><span class="ld-kv-k">联系电话</span><span class="ld-kv-v">' + esc(phone || '—') + (phone ? ' <button type="button" class="link-btn" id="btnInlineCopyPhone">复制</button>' : '') + '</span></div>' +
+            (phone2 ? '<div class="ld-kv-row"><span class="ld-kv-k">备用电话</span><span class="ld-kv-v">' + esc(phone2) + (dial2 ? ' <a class="link-btn" href="tel:' + esc(dial2) + '" style="text-decoration:none;">拨打</a>' : '') + ' <button type="button" class="link-btn" id="btnInlineCopyPhone2">复制</button></span></div>' : '') +
             '<div class="ld-kv-row"><span class="ld-kv-k">身份证号</span><span class="ld-kv-v"><span id="drawerIdVal" style="font-family:monospace;">' + esc(LedgerStore.maskId(ui.drawerIdCard)) + '</span>' +
               (ui.drawerIdCard ? ' <button type="button" class="link-btn" id="btnToggleIdReveal">查看</button> <button type="button" class="link-btn" id="btnCopyIdCard">复制</button>' : '') +
             '</span></div>' +
@@ -11670,6 +12037,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
       var b1 = $('#btnCopyResPhone'); if (b1) b1.onclick = function () { copyStr(phone, '手机号'); };
       var b2 = $('#btnInlineCopyPhone'); if (b2) b2.onclick = function () { copyStr(phone, '手机号'); };
+      var b2b = $('#btnInlineCopyPhone2'); if (b2b) b2b.onclick = function () { copyStr(phone2, '备用电话'); };
       var b3 = $('#btnCopyResAddr'); if (b3) b3.onclick = function () { copyStr(addr, '住址'); };
       var bRev = $('#btnToggleIdReveal');
       if (bRev) {
@@ -11728,6 +12096,12 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       }
       if (mem.elderLoading && !mem.elderLoaded) {
         host.innerHTML = '<div class="ld-empty"><b>正在从 Google 网盘加载老人台账…</b></div>';
+        return;
+      }
+      if (mem.elderErr && !mem.elderLoaded) {
+        host.innerHTML = renderTableLoadErrorHtml('读取老人台账失败', mem.elderErr, mem.elderErrCode, mem.elderErrUrl, 'btnElRetry', 'btnElChangeBind');
+        $('#btnElRetry').onclick = function () { LedgerStore.syncBoundTables({ force: true }); };
+        $('#btnElChangeBind').onclick = function () { if (openSettingsPanel) openSettingsPanel(); };
         return;
       }
 
