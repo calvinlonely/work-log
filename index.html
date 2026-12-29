@@ -3363,7 +3363,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     <div class="group">
       <h3>居民与老龄网盘表源（云端配置 · 不落盘本地）</h3>
-      <p class="hint" style="margin-top:0">在此绑定你 Google Drive 中的居民基础表、老人专项表及老龄归档根目录。表格仅在浏览器内存实时读取，关闭网页即清除，保护居民隐私。</p>
+      <p class="hint" style="margin-top:0">只需绑定你的居民基础名册表与老龄归档根目录即可：系统会自动从居民表中筛出 70 岁以上老人进入「老人台账」。表格仅在浏览器内存实时读取，关闭网页即清除，保护居民隐私。</p>
       <div id="ledgerConfigBox"></div>
     </div>
 
@@ -10548,6 +10548,8 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       elderErrUrl: '',
       elderRows: [],
       elderById: new Map(),
+      specialElderRows: [],
+      specialElderById: new Map(),
       elderUnmatched: [],
       /* 按 YYYY-MM 缓存各月高龄名单与补贴发放（按需懒加载，不拖慢全局同步） */
       monthFolders: {},
@@ -11126,11 +11128,111 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       return { rows: out, byId: byId };
     }
 
-    function recomputeUnmatched() {
-      if (!mem.basicLoaded || !mem.elderLoaded) { mem.elderUnmatched = []; return; }
-      mem.elderUnmatched = mem.elderRows.filter(function (er) {
-        return er.idCard && !mem.basicById.has(er.idCard);
+    function ageTierTag(age) {
+      if (age == null || age < 70) return '';
+      if (age >= 100) return '百岁(100+)';
+      if (age >= 90) return '90-99岁';
+      if (age >= 80) return '80-89岁';
+      return '70-79岁';
+    }
+
+    function extractCareTagsFromNote(noteText) {
+      var tags = [];
+      var s = String(noteText || '');
+      if (!s) return tags;
+      var push = function (t) { if (tags.indexOf(t) === -1) tags.push(t); };
+      if (/独居/.test(s)) push('独居');
+      if (/空巢/.test(s)) push('空巢');
+      if (/留守/.test(s)) push('留守');
+      if (/瘫痪|卧床|失能|失智/.test(s)) push('失能/瘫痪');
+      if (/残/.test(s) && !/无残|非残/.test(s)) push('残疾/重残');
+      if (/计划生育|计生|特扶|失独/.test(s)) push('计生特殊家庭');
+      if (/低保|特困|困难/.test(s)) push('低保/困难');
+      return tags;
+    }
+
+    function rebuildDerivedElders() {
+      var out = [];
+      var seenIds = new Set();
+      var seenKeys = new Set();
+      var spById = mem.specialElderById || new Map();
+
+      /* 1. 直接从居民基础名册自动筛出所有 70 岁及以上老人（无需单独绑定老人表） */
+      (mem.basicRows || []).forEach(function (r) {
+        if (r.age == null || r.age < 70) return;
+        var sp = r.idCard ? spById.get(r.idCard) : null;
+        var tags = [];
+        var pushTag = function (t) { if (t && tags.indexOf(t) === -1) tags.push(t); };
+
+        pushTag(ageTierTag(r.age));
+        if (r.age >= 80) pushTag('高龄(80+)');
+        extractCareTagsFromNote(r.note).forEach(pushTag);
+        if (sp && Array.isArray(sp.tags)) {
+          sp.tags.forEach(pushTag);
+        }
+
+        var mergedNote = [r.note, sp && sp.note].filter(Boolean).join('；');
+        var item = {
+          key: r.key,
+          idCard: r.idCard,
+          name: r.name,
+          gender: r.gender,
+          age: r.age,
+          birth: r.birth,
+          community: r.community,
+          building: r.building,
+          unit: r.unit,
+          room: r.room,
+          fullAddr: r.fullAddr,
+          regAddr: (sp && sp.regAddr) || '',
+          liveAddr: (sp && sp.liveAddr) || r.fullAddr || [r.community, r.building, r.unit, r.room].filter(Boolean).join(''),
+          typeRaw: (sp && sp.typeRaw) || '',
+          careLevel: (sp && sp.careLevel) || '',
+          disability: (sp && sp.disability) || '',
+          tags: tags,
+          phone: r.phone || (sp && sp.phone) || '',
+          phone2: r.phone2 || '',
+          phonesText: r.phonesText || r.phone || (sp && sp.phone) || '',
+          emergencyName: (sp && sp.emergencyName) || '',
+          emergencyPhone: (sp && sp.emergencyPhone) || '',
+          note: mergedNote,
+          fromBasic: true,
+          fromSpecial: !!sp
+        };
+        out.push(item);
+        if (r.idCard) seenIds.add(r.idCard);
+        seenKeys.add(r.key);
       });
+
+      /* 2. 若用户可选补充绑定了老人专项表，合并专项表中独有的老人（如 <70 岁特殊困难或未入基础库） */
+      var unmatched = [];
+      (mem.specialElderRows || []).forEach(function (sp) {
+        if (sp.idCard && mem.basicLoaded && !mem.basicById.has(sp.idCard)) {
+          unmatched.push(sp);
+        }
+        if ((sp.idCard && seenIds.has(sp.idCard)) || seenKeys.has(sp.key)) return;
+        var tags = (sp.tags || []).slice();
+        var tierT = ageTierTag(sp.age);
+        if (tierT && tags.indexOf(tierT) === -1) tags.unshift(tierT);
+        out.push(Object.assign({}, sp, {
+          tags: tags,
+          phonesText: sp.phone || '',
+          fromBasic: false,
+          fromSpecial: true
+        }));
+      });
+
+      /* 按年龄降序排列（百岁、90+、80+ 靠前，便于高龄关注），同龄按住址排序 */
+      out.sort(function (a, b) {
+        var aa = a.age == null ? -1 : a.age;
+        var bb = b.age == null ? -1 : b.age;
+        if (bb !== aa) return bb - aa;
+        return String(a.fullAddr || a.liveAddr || '').localeCompare(String(b.fullAddr || b.liveAddr || ''), 'zh-CN');
+      });
+
+      mem.elderRows = out;
+      mem.elderById = spById;
+      mem.elderUnmatched = unmatched;
     }
 
     function updateConfig(patch) {
@@ -11161,7 +11263,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
       var tasks = [];
 
-      /* 1. 居民基础名册表（modifiedTime 未变直接跳过） */
+      /* 1. 居民基础名册表（modifiedTime 未变直接跳过；同时自动筛出 70+ 老人台账） */
       if (cfg.basicTableId) {
         tasks.push((function () {
           mem.basicLoading = true;
@@ -11192,7 +11294,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         mem.basicRows = []; mem.basicById = new Map(); mem.basicLoaded = false; mem.basicModTime = ''; mem.basicErr = ''; mem.basicErrCode = ''; mem.basicErrUrl = '';
       }
 
-      /* 2. 老人专项台账表（modifiedTime 未变直接跳过） */
+      /* 2. 可选：老人专项台账表（若用户额外绑定则叠加独居/失能等专项标签，不绑完全不影响使用） */
       if (cfg.elderTableId) {
         tasks.push((function () {
           mem.elderLoading = true;
@@ -11206,13 +11308,13 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
             return GDrive.downloadSpreadsheet(cfg.elderTableId, (meta && meta.mimeType) || cfg.elderTableMime)
               .then(function (sheets) {
                 var parsed = parseElderTable(sheets);
-                mem.elderRows = parsed.rows;
-                mem.elderById = parsed.byId;
+                mem.specialElderRows = parsed.rows;
+                mem.specialElderById = parsed.byId;
                 mem.elderLoaded = true;
                 mem.elderModTime = (meta && meta.modifiedTime) || String(Date.now());
               });
           }).catch(function (err) {
-            mem.elderErr = (err && err.message) || '老人台账读取失败';
+            mem.elderErr = (err && err.message) || '老人专项表读取失败';
             mem.elderErrCode = (err && err.code) || '';
             mem.elderErrUrl = (err && err.enableUrl) || '';
           }).finally(function () {
@@ -11220,11 +11322,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           });
         })());
       } else {
-        mem.elderRows = []; mem.elderById = new Map(); mem.elderLoaded = false; mem.elderModTime = ''; mem.elderErr = ''; mem.elderErrCode = ''; mem.elderErrUrl = '';
+        mem.specialElderRows = []; mem.specialElderById = new Map(); mem.elderLoaded = false; mem.elderModTime = ''; mem.elderErr = ''; mem.elderErrCode = ''; mem.elderErrUrl = '';
       }
 
       return Promise.all(tasks).then(function () {
-        recomputeUnmatched();
+        rebuildDerivedElders();
         if (el.sideResCount) el.sideResCount.textContent = mem.basicRows.length ? String(mem.basicRows.length) : '';
         if (el.sideElderCount) el.sideElderCount.textContent = mem.elderRows.length ? String(mem.elderRows.length) : '';
         if (typeof LedgerUI !== 'undefined') LedgerUI.renderActiveView();
@@ -11540,6 +11642,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       resGroupHouse: true,
       /* 老人台账筛选态 */
       elderQuery: '',
+      elderComm: '',
       elderTags: [],
       /* 共享年月（老龄高龄核对 / 补贴查询 / 月度导入） */
       year: nowD.getFullYear(),
@@ -11617,9 +11720,14 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       }
 
       el.ledgerConfigBox.innerHTML =
-        bindRow('basic', '① 居民基础名册表（日常工作 · 居民台账）', cfg.basicTableName, cfg.basicTableId, false) +
-        bindRow('elder', '② 老人专项台账表（老龄 · 老人台账，按身份证号关联）', cfg.elderTableName, cfg.elderTableId, false) +
-        bindRow('root', '③ 老龄归档根目录（如：老龄，下含 2025年老龄 / 2026年老龄）', cfg.elderRootFolderName, cfg.elderRootFolderId, true) +
+        bindRow('basic', '① 居民基础名册表（居民台账 & 自动筛出 70 岁以上老人）', cfg.basicTableName, cfg.basicTableId, false) +
+        bindRow('root', '② 老龄归档根目录（如：老龄，下含 2025年老龄 / 2026年老龄）', cfg.elderRootFolderName, cfg.elderRootFolderId, true) +
+        '<details style="margin:6px 0 10px;"' + (cfg.elderTableId ? ' open' : '') + '>' +
+          '<summary style="cursor:pointer;font-size:12.5px;color:var(--ink-3);padding:4px 2px;user-select:none;">可选：补充绑定「特殊困难老人专项表」（默认不需绑定，老人台账已自动取居民表 70+）</summary>' +
+          '<div style="margin-top:8px;">' +
+            bindRow('elder', '老人专项补充表（可选 · 叠加独居/失能/残疾标签）', cfg.elderTableName, cfg.elderTableId, false) +
+          '</div>' +
+        '</details>' +
         '<div class="ld-bind-row">' +
           '<div class="ld-bind-top"><span class="ld-bind-title">本社区默认筛选关键词</span></div>' +
           '<div class="client-id-row" style="margin-top:0;">' +
@@ -12077,53 +12185,73 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       popOverlayUI('resident', fromPop === true);
     }
 
-    /* ---------------- 3. 老龄 1：老人台账（仅 PC / 平板） ---------------- */
+    /* ---------------- 3. 老龄 1：老人台账（仅 PC / 平板；自动取居民表 70 岁及以上） ---------------- */
     function renderElderlyList() {
       var host = el.elderlyListBody;
       if (!host) return;
       var cfg = state.ledgerConfig || defaultLedgerConfig();
       var mem = LedgerStore.mem;
 
-      if (!GDrive.status().connected && !mem.elderLoaded) {
-        host.innerHTML = '<div class="ld-empty"><b>请先连接 Google 网盘</b>连接并绑定「老人专项台账表」后即可快速按独居、失能、残疾等标签检索。<br><button type="button" class="btn-primary" id="btnElGoSet">去连接并绑定</button></div>';
+      if (!GDrive.status().connected && !mem.basicLoaded && !mem.elderLoaded) {
+        host.innerHTML = '<div class="ld-empty"><b>请先连接 Google 网盘</b>连接并绑定「居民基础名册表」后，系统会自动将 70 岁及以上居民纳入老人台账，无需单独维护老人表。<br><button type="button" class="btn-primary" id="btnElGoSet">去连接并绑定居民表</button></div>';
         $('#btnElGoSet').onclick = function () { if (openSettingsPanel) openSettingsPanel(); };
         return;
       }
-      if (!cfg.elderTableId) {
-        host.innerHTML = '<div class="ld-empty"><b>尚未绑定「老人专项台账表」</b>请在设置中选择你网盘里的老人台账（如特殊困难老年人台账），系统将以身份证号自动关联基础库住址与电话。<br><button type="button" class="btn-primary" id="btnElBind">去设置绑定老人表</button></div>';
+      if (!cfg.basicTableId && !cfg.elderTableId) {
+        host.innerHTML = '<div class="ld-empty"><b>尚未绑定「居民基础名册表」</b>绑定居民表后，系统会自动筛出 70 岁及以上老人进入本页，按 70/80/90/100 岁分段与小区快速检索。<br><button type="button" class="btn-primary" id="btnElBind">去设置绑定居民表</button></div>';
         $('#btnElBind').onclick = function () { if (openSettingsPanel) openSettingsPanel(); };
         return;
       }
-      if (mem.elderLoading && !mem.elderLoaded) {
-        host.innerHTML = '<div class="ld-empty"><b>正在从 Google 网盘加载老人台账…</b></div>';
+      if ((mem.basicLoading && !mem.basicLoaded) || (cfg.elderTableId && mem.elderLoading && !mem.elderLoaded && !mem.basicLoaded)) {
+        host.innerHTML = '<div class="ld-empty"><b>正在从居民名册自动筛出 70 岁以上老人…</b></div>';
         return;
       }
-      if (mem.elderErr && !mem.elderLoaded) {
-        host.innerHTML = renderTableLoadErrorHtml('读取老人台账失败', mem.elderErr, mem.elderErrCode, mem.elderErrUrl, 'btnElRetry', 'btnElChangeBind');
+      if (mem.basicErr && !mem.basicLoaded && !mem.elderRows.length) {
+        host.innerHTML = renderTableLoadErrorHtml('读取居民名册失败', mem.basicErr, mem.basicErrCode, mem.basicErrUrl, 'btnElRetry', 'btnElChangeBind');
+        $('#btnElRetry').onclick = function () { LedgerStore.syncBoundTables({ force: true }); };
+        $('#btnElChangeBind').onclick = function () { if (openSettingsPanel) openSettingsPanel(); };
+        return;
+      }
+      if (mem.elderErr && !mem.elderLoaded && !mem.basicLoaded) {
+        host.innerHTML = renderTableLoadErrorHtml('读取老人专项表失败', mem.elderErr, mem.elderErrCode, mem.elderErrUrl, 'btnElRetry', 'btnElChangeBind');
         $('#btnElRetry').onclick = function () { LedgerStore.syncBoundTables({ force: true }); };
         $('#btnElChangeBind').onclick = function () { if (openSettingsPanel) openSettingsPanel(); };
         return;
       }
 
       var rows = mem.elderRows || [];
+      var ageTierOrder = ['70-79岁', '80-89岁', '90-99岁', '百岁(100+)', '高龄(80+)'];
+      var exclusiveTiers = ['70-79岁', '80-89岁', '90-99岁', '百岁(100+)'];
       var allTagCounts = {};
       rows.forEach(function (r) {
         (r.tags || []).forEach(function (t) { allTagCounts[t] = (allTagCounts[t] || 0) + 1; });
       });
-      var tagKeys = Object.keys(allTagCounts).sort(function (a, b) { return allTagCounts[b] - allTagCounts[a]; });
+      var tagKeys = Object.keys(allTagCounts).sort(function (a, b) {
+        var ia = ageTierOrder.indexOf(a);
+        var ib = ageTierOrder.indexOf(b);
+        if (ia >= 0 && ib >= 0) return ia - ib;
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        return allTagCounts[b] - allTagCounts[a];
+      });
+
+      var comms = uniqueSorted(rows.map(function (r) { return r.community; }));
+      if (ui.elderComm && comms.indexOf(ui.elderComm) === -1) ui.elderComm = '';
 
       var filtered = rows.filter(function (er) {
+        if (ui.elderComm && er.community !== ui.elderComm) return false;
         if (ui.elderTags.length && !ui.elderTags.every(function (t) { return er.tags.indexOf(t) !== -1; })) return false;
         if (ui.elderQuery) {
           var q = ui.elderQuery.toLowerCase();
           var br = er.idCard ? mem.basicById.get(er.idCard) : null;
-          var hay = (er.name + ' ' + er.idCard + ' ' + er.liveAddr + ' ' + er.regAddr + ' ' + er.typeRaw + ' ' + er.phone + ' ' + er.emergencyName + ' ' + (br ? (br.community + br.building + br.unit + br.room + ' ' + br.phone) : '')).toLowerCase();
+          var hay = (er.name + ' ' + er.idCard + ' ' + (er.fullAddr || '') + ' ' + er.liveAddr + ' ' + er.regAddr + ' ' + er.typeRaw + ' ' + er.phone + ' ' + (er.phone2 || '') + ' ' + er.emergencyName + ' ' + (er.note || '') + ' ' + (br ? (br.community + br.building + br.unit + br.room + ' ' + br.phone + ' ' + (br.phone2 || '')) : '')).toLowerCase();
           if (hay.indexOf(q) === -1) return false;
         }
         return true;
       });
 
-      var kpiTags = ['独居', '失能/瘫痪', '残疾/重残', '高龄(80+)'];
+      var kpiTags = ['70-79岁', '80-89岁', '90-99岁', '百岁(100+)'];
+      var showLimit = 150;
       host.innerHTML =
         '<div class="ld-kpi-grid">' +
           kpiTags.map(function (t) {
@@ -12136,38 +12264,48 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         '<div class="ld-card ld-stack" style="gap:10px;">' +
           '<div class="ld-search-box">' +
             '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>' +
-            '<input type="search" id="ldElderSearch" value="' + esc(ui.elderQuery) + '" placeholder="搜老人姓名、住址、身份证后 4 位、困难类型或紧急联系人…">' +
+            '<input type="search" id="ldElderSearch" value="' + esc(ui.elderQuery) + '" placeholder="搜老人姓名、住址/门牌号、手机号、身份证后 4 位或备注…">' +
+            (ui.elderQuery ? '<button type="button" class="ld-search-clear" id="btnClearElderSearch" aria-label="清空">×</button>' : '') +
           '</div>' +
+          (comms.length > 1 ? '<div class="ld-cascade-row"><span class="ld-cascade-label">小区</span><div class="ld-pills">' +
+            '<button type="button" class="ld-pill' + (!ui.elderComm ? ' is-elder-on' : '') + '" data-ec="">全部小区</button>' +
+            comms.map(function (c) { return '<button type="button" class="ld-pill' + (ui.elderComm === c ? ' is-elder-on' : '') + '" data-ec="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') +
+          '</div></div>' : '') +
           '<div class="ld-pills is-wrap">' +
-            '<button type="button" class="ld-pill' + (!ui.elderTags.length ? ' is-elder-on' : '') + '" data-etag="__all">全部老人 (' + rows.length + ')</button>' +
+            '<button type="button" class="ld-pill' + (!ui.elderTags.length ? ' is-elder-on' : '') + '" data-etag="__all">全部 70+ 老人 (' + rows.length + ')</button>' +
             tagKeys.map(function (t) {
               var on = ui.elderTags.indexOf(t) !== -1;
               return '<button type="button" class="ld-pill' + (on ? ' is-elder-on' : '') + '" data-etag="' + esc(t) + '">' + esc(t) + ' (' + allTagCounts[t] + ')</button>';
             }).join('') +
           '</div>' +
         '</div>' +
-        (mem.elderUnmatched.length ? '<div class="ld-card is-warn-border" style="background:#FFFBEB;font-size:12.5px;color:#92400E;"><b>台账校对提示：</b>老人台账中有 ' + mem.elderUnmatched.length + ' 条身份证号暂未在居民基础名册中匹配到（可能为不同楼栋名册或身份证号笔误），不影响查看其原表住址与标签。</div>' : '') +
-        '<div class="ld-meta-bar"><span>匹配 <b>' + filtered.length + '</b> 位重点老人</span></div>' +
+        (cfg.elderTableId && mem.elderUnmatched.length ? '<div class="ld-card is-warn-border" style="background:#FFFBEB;font-size:12.5px;color:#92400E;"><b>台账校对提示：</b>补充专项表中有 ' + mem.elderUnmatched.length + ' 条身份证号暂未在居民基础名册中匹配到，不影响查看其原表住址与标签。</div>' : '') +
+        '<div class="ld-meta-bar"><span>匹配 <b>' + filtered.length + '</b> 位老人（70 岁及以上共 ' + rows.length + ' 位，自动来自居民名册' + (cfg.elderTableId && mem.elderLoaded ? ' + 专项补充表' : '') + '）</span></div>' +
         (filtered.length
-          ? filtered.slice(0, 150).map(function (er) {
+          ? filtered.slice(0, showLimit).map(function (er) {
               var br = er.idCard ? mem.basicById.get(er.idCard) : null;
-              var phone = er.phone || (br && br.phone) || '';
-              var addr = (br ? [br.community, br.building, br.unit, br.room].filter(Boolean).join(' ') : '') || er.liveAddr || er.regAddr || '—';
+              var phoneDisplay = er.phonesText || er.phone || (br && (br.phonesText || br.phone)) || '';
+              var dial = LedgerStore.firstDialNumber(er.phone) || LedgerStore.firstDialNumber(er.phone2) || (br ? LedgerStore.firstDialNumber(br.phone) : '');
+              var addr = (br ? ([br.community, br.building, br.unit, br.room].filter(Boolean).join(' · ') || br.fullAddr) : '') || er.fullAddr || er.liveAddr || er.regAddr || '—';
+              var badgeTags = (er.tags || []).filter(function (t) { return t !== '高龄(80+)'; });
               return '<div class="res-card" data-el-open="' + esc(er.key) + '">' +
                 '<div class="res-card-main">' +
                   '<div class="res-card-head"><span class="res-name">' + esc(er.name) + '</span>' +
                     '<span class="res-sub">' + esc([er.gender, er.age != null ? (er.age + '岁') : ''].filter(Boolean).join(' · ')) + '</span>' +
-                    er.tags.map(function (t) {
-                      var cls = /瘫痪|失能/.test(t) ? 'danger' : (/残/.test(t) ? 'purple' : 'warn');
+                    badgeTags.map(function (t) {
+                      var cls = /瘫痪|失能|百岁/.test(t) ? 'danger' : (/残/.test(t) ? 'purple' : (/70-79/.test(t) ? 'neutral' : 'warn'));
                       return '<span class="ld-tag ' + cls + '">' + esc(t) + '</span>';
                     }).join('') +
                   '</div>' +
-                  '<div class="res-addr"><b>' + esc(addr) + '</b>' + (phone ? ' &nbsp;|&nbsp; ' + esc(phone) : '') + '</div>' +
-                  (er.typeRaw || er.emergencyName ? '<div class="res-elder-banner">' + esc(er.typeRaw || '') + (er.emergencyName ? ' · 紧急联系：' + esc(er.emergencyName + ' ' + er.emergencyPhone) : '') + '</div>' : '') +
+                  '<div class="res-addr"><b>' + esc(addr) + '</b>' + (phoneDisplay ? ' &nbsp;|&nbsp; ' + esc(phoneDisplay) : '') + '</div>' +
+                  (er.typeRaw || er.emergencyName || er.note ? '<div class="res-elder-banner">' + esc([er.typeRaw, er.emergencyName ? ('紧急联系：' + er.emergencyName + (er.emergencyPhone ? ' ' + er.emergencyPhone : '')) : '', !er.typeRaw ? er.note : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
                 '</div>' +
-                '<button type="button" class="chip-btn" data-el-copy="' + esc(phone || addr) + '">复制联系</button>' +
+                (dial
+                  ? '<a class="ld-call-btn" href="tel:' + esc(dial) + '" data-el-call="1" aria-label="拨打 ' + esc(er.name) + '">拨打</a>'
+                  : '<button type="button" class="chip-btn" data-el-copy="' + esc(addr) + '">复制住址</button>') +
               '</div>';
-            }).join('')
+            }).join('') +
+            (filtered.length > showLimit ? '<div style="text-align:center;font-size:12.5px;color:var(--ink-3);padding:8px;">当前仅展示前 ' + showLimit + ' 条（共匹配 ' + filtered.length + ' 位），可按小区、年龄段或姓名进一步缩小范围。</div>' : '')
           : '<div class="ld-empty"><b>当前条件下暂无匹配老人</b></div>');
 
       var sInp = $('#ldElderSearch');
@@ -12180,20 +12318,38 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
           if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) {} }
         };
       }
+      var clrBtn = $('#btnClearElderSearch');
+      if (clrBtn) clrBtn.onclick = function () { ui.elderQuery = ''; renderElderlyList(); };
+      host.querySelectorAll('[data-ec]').forEach(function (b) {
+        b.onclick = function () { ui.elderComm = b.getAttribute('data-ec'); renderElderlyList(); };
+      });
       host.querySelectorAll('[data-ekpi],[data-etag]').forEach(function (b) {
         b.onclick = function () {
           var t = b.getAttribute('data-ekpi') || b.getAttribute('data-etag');
-          if (t === '__all') ui.elderTags = [];
-          else {
+          if (t === '__all') {
+            ui.elderTags = [];
+          } else {
             var idx = ui.elderTags.indexOf(t);
-            if (idx >= 0) ui.elderTags.splice(idx, 1);
-            else ui.elderTags.push(t);
+            if (idx >= 0) {
+              ui.elderTags.splice(idx, 1);
+            } else {
+              /* 四个互斥年龄段点选切换时自动替换原年龄段，避免 70-79 与 80-89 叠加成空集 */
+              if (exclusiveTiers.indexOf(t) !== -1) {
+                ui.elderTags = ui.elderTags.filter(function (x) { return exclusiveTiers.indexOf(x) === -1 && x !== '高龄(80+)'; });
+              } else if (t === '高龄(80+)') {
+                ui.elderTags = ui.elderTags.filter(function (x) { return exclusiveTiers.indexOf(x) === -1; });
+              }
+              ui.elderTags.push(t);
+            }
           }
           renderElderlyList();
         };
       });
+      host.querySelectorAll('[data-el-call]').forEach(function (a) {
+        a.addEventListener('click', function (e) { e.stopPropagation(); });
+      });
       host.querySelectorAll('[data-el-copy]').forEach(function (b) {
-        b.onclick = function (e) { e.stopPropagation(); copyStr(b.getAttribute('data-el-copy'), '联系信息'); };
+        b.onclick = function (e) { e.stopPropagation(); copyStr(b.getAttribute('data-el-copy'), '住址'); };
       });
       host.querySelectorAll('[data-el-open]').forEach(function (c) {
         c.onclick = function () { openResidentDrawer(c.getAttribute('data-el-open')); };
@@ -13273,7 +13429,10 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
         }
       } else if (name === 'elderlyList') {
         renderElderlyList();
-        if (!LedgerStore.mem.elderLoaded && state.ledgerConfig && state.ledgerConfig.elderTableId && GDrive.status().connected) {
+        var cfgEl = state.ledgerConfig || {};
+        var needBasic = !LedgerStore.mem.basicLoaded && cfgEl.basicTableId;
+        var needSpecial = !LedgerStore.mem.elderLoaded && cfgEl.elderTableId;
+        if ((needBasic || needSpecial) && GDrive.status().connected) {
           LedgerStore.syncBoundTables({ force: false });
         }
       } else if (name === 'elderlyAllowance') {
