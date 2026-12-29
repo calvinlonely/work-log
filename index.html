@@ -3559,8 +3559,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   var overlayStack = [];
-  var ignoringPopCount = 0;
+  var overlaySessionId = 'cwl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  var guardBackPending = false;
+  var guardBackTimer = null;
   var prevScrollRest = null;
+
+  function hasOurOverlayGuard() {
+    return !!(history.state && history.state.cwlOverlay === 'guard' && history.state.cwlSid === overlaySessionId);
+  }
+
+  function ensureOverlayGuard() {
+    if (guardBackPending || hasOurOverlayGuard()) return;
+    try {
+      history.pushState({ cwlOverlay: 'guard', cwlSid: overlaySessionId }, '');
+    } catch (e) {}
+  }
 
   function hasOpenOverlay() {
     var cm = $('#confirmMask');
@@ -3592,18 +3605,18 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
   function pushOverlay(name, closeFn) {
     for (var i = overlayStack.length - 1; i >= 0; i--) {
-      if (overlayStack[i].name === name) { syncScrollLock(); return; }
+      if (overlayStack[i].name === name) {
+        overlayStack[i].closeFn = closeFn;
+        syncScrollLock();
+        return;
+      }
     }
     if (!overlayStack.length && 'scrollRestoration' in history) {
       prevScrollRest = history.scrollRestoration;
       history.scrollRestoration = 'manual';
     }
-    var pushed = false;
-    try {
-      history.pushState({ cwlOverlay: name }, '');
-      pushed = true;
-    } catch (e) {}
-    overlayStack.push({ name: name, closeFn: closeFn, pushed: pushed });
+    overlayStack.push({ name: name, closeFn: closeFn });
+    ensureOverlayGuard();
     syncScrollLock();
   }
 
@@ -3613,15 +3626,29 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       if (overlayStack[i].name === name) { idx = i; break; }
     }
     if (idx !== -1) {
-      var item = overlayStack.splice(idx, 1)[0];
-      if (fromPop !== true && item.pushed) {
-        ignoringPopCount++;
-        try { history.back(); } catch (e) { ignoringPopCount = Math.max(0, ignoringPopCount - 1); }
-      }
+      overlayStack.splice(idx, 1);
     }
-    if (!overlayStack.length && prevScrollRest !== null && 'scrollRestoration' in history) {
-      history.scrollRestoration = prevScrollRest;
-      prevScrollRest = null;
+    if (!overlayStack.length) {
+      /* 仅当全部浮层关闭且当前历史栈顶确实是本会话推入的 guard 时，才安全退回 1 步 */
+      if (fromPop !== true && !guardBackPending && hasOurOverlayGuard()) {
+        guardBackPending = true;
+        if (guardBackTimer) clearTimeout(guardBackTimer);
+        guardBackTimer = setTimeout(function () {
+          guardBackPending = false;
+          guardBackTimer = null;
+          if (overlayStack.length) ensureOverlayGuard();
+        }, 350);
+        try {
+          history.back();
+        } catch (e) {
+          guardBackPending = false;
+          if (guardBackTimer) { clearTimeout(guardBackTimer); guardBackTimer = null; }
+        }
+      }
+      if (prevScrollRest !== null && 'scrollRestoration' in history) {
+        history.scrollRestoration = prevScrollRest;
+        prevScrollRest = null;
+      }
     }
     syncScrollLock();
   }
@@ -10333,13 +10360,18 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
     /* 移动端/平板系统侧滑返回手势优先关闭当前抽屉或大图 */
     window.addEventListener('popstate', function () {
-      if (ignoringPopCount > 0) {
-        ignoringPopCount--;
+      if (guardBackPending) {
+        guardBackPending = false;
+        if (guardBackTimer) { clearTimeout(guardBackTimer); guardBackTimer = null; }
+        /* 若在退回 guard 期间用户又迅速打开了新浮层，立即补推 guard，不误关新浮层 */
+        if (overlayStack.length) ensureOverlayGuard();
         return;
       }
       if (!overlayStack.length) return;
       var top = overlayStack[overlayStack.length - 1];
       top.closeFn(true);
+      /* 若底层仍有其他浮层（如关闭二级弹窗后设置抽屉仍开），重新挂上单次返回护盾 */
+      if (overlayStack.length) ensureOverlayGuard();
     });
 
     /* 拦截遮罩层触控滚动穿透 */
@@ -12254,6 +12286,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 
       el.residentMask.hidden = false;
       el.residentSheet.hidden = false;
+      if (el.residentSheetBody) el.residentSheetBody.scrollTop = 0;
       pushOverlay('resident', function (fromPop) { closeResidentDrawer(fromPop === true); });
 
       var b1 = $('#btnCopyResPhone'); if (b1) b1.onclick = function () { copyStr(phone, '手机号'); };
@@ -12270,7 +12303,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
       }
       var bCid = $('#btnCopyIdCard'); if (bCid) bCid.onclick = function () { copyStr(ui.drawerIdCard, '身份证号'); };
       el.residentSheetBody.querySelectorAll('[data-hm-key]').forEach(function (hb) {
-        hb.onclick = function () { closeResidentDrawer(false); openResidentDrawer(hb.getAttribute('data-hm-key')); };
+        hb.onclick = function () { openResidentDrawer(hb.getAttribute('data-hm-key')); };
       });
       var bLog = $('#btnLogFromResident');
       if (bLog) {
