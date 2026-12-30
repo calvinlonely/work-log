@@ -52,6 +52,8 @@ html {
   background: var(--bg);
   color: var(--ink);
   color-scheme: only light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 html, body {
@@ -2367,7 +2369,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   }
 
   .app-main {
-    margin-left: var(--sidebar-w);
+    margin: 0 0 0 var(--sidebar-w);
     max-width: none;
     width: calc(100% - var(--sidebar-w));
   }
@@ -2825,6 +2827,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   border-radius: var(--radius);
   overflow: auto;
   max-block-size: min(640px, 68vh);
+  max-block-size: min(640px, 68dvh);
   box-shadow: var(--shadow);
 }
 .ld-table {
@@ -2951,6 +2954,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 .ld-modal-wide {
   width: min(560px, 94vw);
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   padding: 0;
 }
@@ -3003,7 +3007,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 }
 .ld-picker-item:active { background: var(--brand-soft); }
 .ld-pc-only-notice { display: none; }
-@media (max-width: 899px) {
+@media (max-width: 899.98px) {
   .elderly-pc-view .ld-pc-content { display: none !important; }
   .elderly-pc-view .ld-pc-only-notice { display: block; }
   .ld-slot-grid { grid-template-columns: 1fr; }
@@ -3012,6 +3016,142 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   .res-card:hover { border-color: #BDD0CC; box-shadow: 0 4px 14px rgba(15, 32, 30, .07); }
   .ld-kpi:hover { border-color: #B5C8C4; }
   .ld-picker-item:hover { border-color: var(--brand); background: var(--card-sub); }
+}
+
+/* ---------- External Display / Stuck Visual Viewport Fallback ---------- */
+html.is-vv-clamped,
+html.is-vv-clamped body {
+  max-width: var(--vv-w, 100%);
+  overflow-x: hidden;
+}
+html.is-vv-clamped .app-shell {
+  width: var(--vv-w, 100%);
+  max-width: var(--vv-w, 100%);
+  min-height: var(--vv-h, 100dvh);
+}
+html.is-vv-clamped .sheet-mask,
+html.is-vv-clamped .modal-mask,
+html.is-vv-clamped .lightbox {
+  right: auto;
+  bottom: auto;
+  width: var(--vv-w, 100%);
+  height: var(--vv-h, 100dvh);
+}
+html.is-vv-clamped .ld-modal-wide {
+  width: min(560px, calc(var(--vv-w, 100vw) * 0.94));
+  max-height: calc(var(--vv-h, 100dvh) * 0.88);
+}
+html.is-vv-clamped .lb-top {
+  right: auto;
+  width: calc(var(--vv-w, 100vw) - 32px);
+}
+html.is-vv-clamped .lb-next {
+  right: auto;
+  left: calc(var(--vv-w, 100vw) - 60px);
+}
+html.is-vv-clamped .lightbox-media img,
+html.is-vv-clamped .lightbox-media video {
+  max-height: calc(var(--vv-h, 100dvh) - 88px);
+}
+html.is-vv-clamped .toast {
+  left: calc(var(--vv-w, 100vw) / 2);
+  bottom: calc(90px + var(--safe-b) + var(--vv-bottom-gap, 0px));
+  max-width: calc(var(--vv-w, 100vw) * 0.86);
+}
+html.is-vv-clamped .sync-warn-pop {
+  right: auto;
+  left: max(14px, calc(var(--vv-w, 100vw) - min(360px, calc(var(--vv-w, 100vw) - 28px)) - 16px));
+  max-width: min(360px, calc(var(--vv-w, 100vw) - 28px));
+}
+@media (min-width: 900px) {
+  html.is-vv-clamped.is-vv-compact {
+    --sidebar-w: 212px;
+  }
+  html.is-vv-clamped.is-vv-compact .app-header {
+    padding: 14px 18px 12px;
+  }
+  html.is-vv-clamped.is-vv-compact .view {
+    padding: 10px 18px 32px;
+  }
+  html.is-vv-clamped .app-sidebar {
+    bottom: auto;
+    height: var(--vv-h, 100dvh);
+    max-height: var(--vv-h, 100dvh);
+  }
+  html.is-vv-clamped .app-main {
+    width: calc(var(--vv-w, 100%) - var(--sidebar-w));
+  }
+  html.is-vv-clamped .sheet {
+    right: auto;
+    bottom: auto;
+    left: calc(var(--vv-w, 100vw) - min(510px, calc(var(--vv-w, 100vw) * 0.92)));
+    width: min(510px, calc(var(--vv-w, 100vw) * 0.92));
+    height: var(--vv-h, 100dvh);
+    max-height: var(--vv-h, 100dvh);
+  }
+  html.is-vv-clamped .toast {
+    bottom: calc(24px + var(--vv-bottom-gap, 0px));
+    left: calc((var(--vv-w, 100vw) + var(--sidebar-w)) / 2);
+  }
+  html.is-vv-clamped.is-vv-narrow body {
+    padding-bottom: calc(78px + var(--safe-b));
+  }
+  html.is-vv-clamped.is-vv-narrow .app-sidebar {
+    display: none;
+  }
+  html.is-vv-clamped.is-vv-narrow .app-main {
+    margin: 0;
+    width: var(--vv-w, 100%);
+  }
+  html.is-vv-clamped.is-vv-narrow .header-actions {
+    display: flex;
+  }
+  html.is-vv-clamped.is-vv-narrow .app-header {
+    padding: calc(12px + var(--safe-t)) 16px 12px;
+  }
+  html.is-vv-clamped.is-vv-narrow .view {
+    padding: 8px 16px 24px;
+  }
+  html.is-vv-clamped.is-vv-narrow .tabbar {
+    display: flex;
+    right: auto;
+    bottom: var(--vv-bottom-gap, 0px);
+    width: var(--vv-w, 100%);
+    max-width: var(--vv-w, 100%);
+  }
+  html.is-vv-clamped.is-vv-narrow .sheet {
+    top: auto;
+    left: 0;
+    right: auto;
+    bottom: var(--vv-bottom-gap, 0px);
+    width: var(--vv-w, 100%);
+    height: auto;
+    max-height: calc(var(--vv-h, 100dvh) * 0.9);
+    border-radius: 22px 22px 0 0;
+  }
+  html.is-vv-clamped.is-vv-narrow .toast {
+    left: calc(var(--vv-w, 100vw) / 2);
+    bottom: calc(90px + var(--safe-b) + var(--vv-bottom-gap, 0px));
+  }
+}
+@media (max-width: 899.98px) {
+  html.is-vv-clamped .tabbar {
+    right: auto;
+    bottom: var(--vv-bottom-gap, 0px);
+    width: var(--vv-w, 100%);
+    max-width: min(820px, var(--vv-w, 100%));
+  }
+  html.is-vv-clamped .sheet {
+    right: auto;
+    bottom: var(--vv-bottom-gap, 0px);
+    width: var(--vv-w, 100%);
+    max-width: min(820px, var(--vv-w, 100%));
+    max-height: calc(var(--vv-h, 100dvh) * 0.9);
+  }
+}
+html.is-vv-clamped.is-vv-2col .summary-grid,
+html.is-vv-clamped.is-vv-2col .rp-kpi-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 </style>
 </head>
@@ -3590,18 +3730,342 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     );
   }
 
-  function syncScrollLock() {
+  function syncScrollLock(fromResize) {
     if (hasOpenOverlay()) {
+      var rootClamped = !!(document.documentElement && document.documentElement.classList.contains('is-vv-clamped'));
       if (document.body.style.overflow !== 'hidden') {
         var sbw = window.innerWidth - document.documentElement.clientWidth;
         document.body.style.overflow = 'hidden';
-        if (sbw > 0) document.body.style.paddingRight = sbw + 'px';
+        document.body.style.paddingRight = (!rootClamped && sbw > 0 && sbw <= 24) ? (sbw + 'px') : '';
+      } else if (fromResize && (rootClamped || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches))) {
+        document.body.style.paddingRight = '';
       }
     } else {
       document.body.style.overflow = '';
       document.body.style.paddingRight = '';
     }
   }
+
+  /* =========================================================
+     1b. 外接显示器热插拔 / 视口缩放异常自动恢复（适配平板 Chrome / DeX）
+     ========================================================= */
+  var ViewportGuard = (function () {
+    var DEFAULT_VP = 'width=device-width, initial-scale=1, viewport-fit=cover';
+    var CLAMP_VP = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover';
+    var DESKTOP_PULSE_VP = 'width=980, initial-scale=1, viewport-fit=cover';
+
+    var meta = null;
+    var pulsing = false;
+    var pendingDisplayChange = false;
+    var pulseTimers = [];
+    var checkTimers = [];
+    var dprMql = null;
+    var lastDpr = window.devicePixelRatio || 1;
+    var lastScreenW = window.screen ? window.screen.width : 0;
+    var lastScreenH = window.screen ? window.screen.height : 0;
+    var lastOrient = (window.screen && window.screen.orientation && window.screen.orientation.type) || '';
+    var hiddenAt = 0;
+    var userPinchActive = false;
+    var lastMultiTouchAt = 0;
+    var epoch = 1;
+    var stageTriedEpoch = 0;
+    var stageTriedLevel = 0;
+
+    function getMetrics() {
+      var vv = window.visualViewport;
+      var root = document.documentElement;
+      var layoutW = root ? root.clientWidth : window.innerWidth;
+      var layoutH = root ? root.clientHeight : window.innerHeight;
+      var vvW = vv ? vv.width : layoutW;
+      var vvH = vv ? vv.height : layoutH;
+      var scale = (vv && typeof vv.scale === 'number' && vv.scale > 0) ? vv.scale : 1;
+      return { layoutW: layoutW, layoutH: layoutH, vvW: vvW, vvH: vvH, scale: scale };
+    }
+
+    function hasScaleMismatch(m) {
+      if (!window.visualViewport || m.layoutW <= 0 || m.vvW <= 0) return false;
+      /* 仅关注缩放系数异常或横向可视宽度显著小于布局视口（软键盘弹出只影响高度，不会误触发） */
+      var scaleOff = Math.abs(m.scale - 1) > 0.03;
+      var widthOff = (m.layoutW - m.vvW) > Math.max(24, m.layoutW * 0.03);
+      return scaleOff || widthOff;
+    }
+
+    function clearTimers(arr) {
+      while (arr.length) clearTimeout(arr.pop());
+    }
+
+    function resetHorizontalPan() {
+      var vv = window.visualViewport;
+      if (window.scrollX > 0 || (vv && vv.offsetLeft > 1)) {
+        try { window.scrollTo(0, window.scrollY); } catch (e) {}
+      }
+    }
+
+    function applyClampFallback(enable, m) {
+      var root = document.documentElement;
+      if (!root) return;
+      if (!enable || !m || m.vvW <= 0 || m.vvH <= 0 || (m.layoutW - m.vvW) <= Math.max(20, m.layoutW * 0.025)) {
+        if (root.classList.contains('is-vv-clamped')) {
+          root.classList.remove('is-vv-clamped', 'is-vv-compact', 'is-vv-narrow', 'is-vv-2col');
+          root.style.removeProperty('--vv-w');
+          root.style.removeProperty('--vv-h');
+          root.style.removeProperty('--vv-bottom-gap');
+          if (typeof syncTodoClamps === 'function') {
+            try { syncTodoClamps(); } catch (e) {}
+          }
+        }
+        return;
+      }
+      var vw = Math.round(m.vvW);
+      var vh = Math.round(m.vvH);
+      var bottomGap = Math.max(0, Math.round(m.layoutH - m.vvH));
+      root.style.setProperty('--vv-w', vw + 'px');
+      root.style.setProperty('--vv-h', vh + 'px');
+      root.style.setProperty('--vv-bottom-gap', bottomGap + 'px');
+      root.classList.add('is-vv-clamped');
+      root.classList.toggle('is-vv-compact', vw >= 820 && vw < 1040);
+      root.classList.toggle('is-vv-narrow', vw < 820);
+      root.classList.toggle('is-vv-2col', vw < 640);
+      resetHorizontalPan();
+      if (typeof syncTodoClamps === 'function') {
+        try { syncTodoClamps(); } catch (e) {}
+      }
+    }
+
+    function setViewportContent(val) {
+      if (!meta) meta = document.querySelector('meta[name="viewport"]');
+      if (!meta) return;
+      meta.setAttribute('content', val);
+      try { void document.documentElement.offsetWidth; } catch (e) {}
+    }
+
+    function runMetaPulse(stage) {
+      if (!meta) meta = document.querySelector('meta[name="viewport"]');
+      if (!meta || pulsing) return;
+      pulsing = true;
+      stageTriedEpoch = epoch;
+      stageTriedLevel = stage;
+      clearTimers(pulseTimers);
+
+      function finishPulse() {
+        setViewportContent(DEFAULT_VP);
+        resetHorizontalPan();
+        pulseTimers.push(setTimeout(function () {
+          pulsing = false;
+          if (pendingDisplayChange) {
+            pendingDisplayChange = false;
+            scheduleChecks(true);
+          } else {
+            evaluate(true);
+          }
+        }, 140));
+      }
+
+      if (stage === 1) {
+        /* 阶段 1：短时钳制 minimum/maximum-scale=1，促使 Blink 重置残留 page_scale_factor 后恢复自由缩放 */
+        setViewportContent(CLAMP_VP);
+        pulseTimers.push(setTimeout(finishPulse, 180));
+      } else {
+        /* 阶段 2：模拟切换桌面/移动视口宽度（等效切换「桌面版网站」两次），触发 Blink ResetInitialPageScale */
+        setViewportContent(DESKTOP_PULSE_VP);
+        pulseTimers.push(setTimeout(function () {
+          setViewportContent(CLAMP_VP);
+          pulseTimers.push(setTimeout(finishPulse, 180));
+        }, 90));
+      }
+    }
+
+    function evaluate(allowPulse) {
+      if (pulsing) return;
+      var m = getMetrics();
+      if (Math.abs(m.scale - 1) <= 0.03 && (m.layoutW - m.vvW) <= Math.max(24, m.layoutW * 0.03)) {
+        userPinchActive = false;
+        applyClampFallback(false);
+        return;
+      }
+      if (!hasScaleMismatch(m)) {
+        applyClampFallback(false);
+        return;
+      }
+      /* 尊重用户主动双指捏合或触控板缩放，不误打断 */
+      if (userPinchActive || (Date.now() - lastMultiTouchAt < 1200)) {
+        return;
+      }
+      if (allowPulse !== false) {
+        var tried = (stageTriedEpoch === epoch) ? stageTriedLevel : 0;
+        if (tried < 1) {
+          runMetaPulse(1);
+          return;
+        }
+        if (tried < 2) {
+          runMetaPulse(2);
+          return;
+        }
+      }
+      /* 阶段 3 兜底：若浏览器/系统 DeX 内核仍锁定缩放因子，自动按实际可视视口宽度/高度贴合排版 */
+      applyClampFallback(true, m);
+    }
+
+    function scheduleChecks(isDisplayChange) {
+      if (isDisplayChange) {
+        if (pulsing) {
+          pendingDisplayChange = true;
+          return;
+        }
+        epoch++;
+        userPinchActive = false;
+        applyClampFallback(false);
+      }
+      clearTimers(checkTimers);
+      var delays = isDisplayChange ? [60, 260, 680] : [0, 160, 480, 900];
+      delays.forEach(function (ms) {
+        checkTimers.push(setTimeout(function () {
+          syncScrollLock(true);
+          evaluate(true);
+        }, ms));
+      });
+    }
+
+    function detectDisplayChange() {
+      var dpr = window.devicePixelRatio || 1;
+      var sw = window.screen ? window.screen.width : 0;
+      var sh = window.screen ? window.screen.height : 0;
+      var ori = (window.screen && window.screen.orientation && window.screen.orientation.type) || '';
+      var changed = Math.abs(dpr - lastDpr) > 0.01 || sw !== lastScreenW || sh !== lastScreenH || ori !== lastOrient;
+      if (changed) {
+        lastDpr = dpr;
+        lastScreenW = sw;
+        lastScreenH = sh;
+        lastOrient = ori;
+      }
+      return changed;
+    }
+
+    function watchDpr() {
+      if (typeof window.matchMedia !== 'function') return;
+      if (dprMql) {
+        try { dprMql.removeEventListener('change', onDprChange); } catch (e) {
+          try { dprMql.removeListener(onDprChange); } catch (e2) {}
+        }
+      }
+      var dpr = window.devicePixelRatio || 1;
+      try {
+        dprMql = window.matchMedia('(resolution: ' + dpr + 'dppx)');
+        if (dprMql.addEventListener) dprMql.addEventListener('change', onDprChange);
+        else if (dprMql.addListener) dprMql.addListener(onDprChange);
+      } catch (e) {}
+    }
+
+    function onDprChange() {
+      watchDpr();
+      detectDisplayChange();
+      scheduleChecks(true);
+    }
+
+    function initGuard() {
+      meta = document.querySelector('meta[name="viewport"]');
+      window.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches.length >= 2) {
+          lastMultiTouchAt = Date.now();
+          userPinchActive = true;
+          applyClampFallback(false);
+        }
+      }, { passive: true });
+      window.addEventListener('touchmove', function (e) {
+        if (e.touches && e.touches.length >= 2) {
+          lastMultiTouchAt = Date.now();
+          userPinchActive = true;
+        }
+      }, { passive: true });
+      window.addEventListener('wheel', function (e) {
+        if (e.ctrlKey) {
+          lastMultiTouchAt = Date.now();
+          userPinchActive = true;
+        }
+      }, { passive: true });
+
+      watchDpr();
+
+      window.addEventListener('resize', function () {
+        var changed = detectDisplayChange();
+        syncScrollLock(true);
+        if (changed) {
+          scheduleChecks(true);
+        } else if (!pulsing) {
+          clearTimers(checkTimers);
+          checkTimers.push(setTimeout(function () { evaluate(true); }, 120));
+        }
+      });
+
+      window.addEventListener('orientationchange', function () {
+        detectDisplayChange();
+        scheduleChecks(true);
+      });
+
+      if (window.screen && window.screen.orientation && window.screen.orientation.addEventListener) {
+        window.screen.orientation.addEventListener('change', function () {
+          detectDisplayChange();
+          scheduleChecks(true);
+        });
+      }
+
+      if (window.visualViewport && window.visualViewport.addEventListener) {
+        window.visualViewport.addEventListener('resize', function () {
+          if (pulsing) return;
+          var changed = detectDisplayChange();
+          if (changed) {
+            scheduleChecks(true);
+            return;
+          }
+          var root = document.documentElement;
+          if (root && root.classList.contains('is-vv-clamped')) {
+            var m = getMetrics();
+            if (hasScaleMismatch(m)) applyClampFallback(true, m);
+            else applyClampFallback(false);
+          } else {
+            clearTimers(checkTimers);
+            checkTimers.push(setTimeout(function () { evaluate(true); }, 140));
+          }
+        });
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          hiddenAt = Date.now();
+        } else {
+          var changed = detectDisplayChange();
+          if (changed || (hiddenAt && Date.now() - hiddenAt > 800)) {
+            scheduleChecks(true);
+          } else {
+            evaluate(true);
+          }
+        }
+      });
+
+      window.addEventListener('focus', function () {
+        var changed = detectDisplayChange();
+        if (changed) scheduleChecks(true);
+        else evaluate(true);
+      });
+
+      window.addEventListener('pageshow', function (e) {
+        detectDisplayChange();
+        scheduleChecks(!!(e && e.persisted));
+      });
+
+      window.addEventListener('load', function () {
+        evaluate(true);
+      });
+
+      scheduleChecks(false);
+    }
+
+    return {
+      init: initGuard,
+      check: function () { evaluate(true); },
+      reset: function () { scheduleChecks(true); }
+    };
+  })();
 
   function pushOverlay(name, closeFn) {
     for (var i = overlayStack.length - 1; i >= 0; i--) {
@@ -13668,6 +14132,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
     loadOriginalPhoto();
     loadLocalLedgerMeta();
     bind();
+    ViewportGuard.init();
     setComposeOpen(false);
     renderSidebarPlaces();
     renderFilterCat();
